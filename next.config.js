@@ -60,7 +60,12 @@ module.exports = {
               "font-src 'self' https://fonts.gstatic.com https://fonts.bunny.net",
               // api.cloudinary.com: direct image uploads from the editor/profile
               // *.umami.is: the analytics script reports to gateway.umami.is
-              "connect-src 'self' https://*.firebaseio.com https://*.googleapis.com https://firestore.googleapis.com wss://*.firebaseio.com https://api.dicebear.com https://cloud.umami.is https://*.umami.is https://api.cloudinary.com https://api.imgbb.com https://api.groq.com https://api.resend.com https://api.vercel.com",
+              // tiles.openfreemap.org: profile map tiles and fonts (OpenStreetMap)
+              // photon.komoot.io: place search in the map editor
+              "connect-src 'self' https://*.firebaseio.com https://*.googleapis.com https://firestore.googleapis.com wss://*.firebaseio.com https://api.dicebear.com https://cloud.umami.is https://*.umami.is https://api.cloudinary.com https://api.imgbb.com https://api.groq.com https://api.resend.com https://api.vercel.com https://tiles.openfreemap.org https://photon.komoot.io",
+              // The map draws in a web worker started from a blob: URL
+              "worker-src 'self' blob:",
+              "child-src 'self' blob:",
               "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com",
               "media-src 'self' https:",
               "object-src 'none'",
@@ -74,7 +79,8 @@ module.exports = {
           {
             key: 'Permissions-Policy',
             // microphone=(self): the editor's voice input records on our own pages
-            value: 'camera=(), microphone=(self), geolocation=(), interest-cohort=()'
+            // geolocation=(self): the map's "find my location" button
+            value: 'camera=(), microphone=(self), geolocation=(self), interest-cohort=()'
           },
           // Strict Transport Security - force HTTPS
           {

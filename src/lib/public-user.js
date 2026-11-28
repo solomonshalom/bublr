@@ -11,6 +11,7 @@
 
 import { normalizeGallery } from './gallery'
 import { normalizeMusic } from './music'
+import { normalizeMap } from './map'
 import { toPublicProduct } from './shop'
 import { hasVerifiedShopAccess, trustedProducts } from './shop-trust'
 
@@ -83,6 +84,7 @@ export function toPublicUser(user) {
   out.gallery = normalizeGallery(user.gallery)
   out.music = normalizeMusic(user.music)
   out.musicLive = out.music.mode === 'spotify' && user.integrations?.spotify?.status === 'connected'
+  out.map = normalizeMap(user.map)
   out.shopProducts = hasVerifiedShopAccess(user)
     ? trustedProducts(user).filter(p => p && p.active !== false && p.title).map(toPublicProduct)
     : []

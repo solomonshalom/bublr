@@ -29,7 +29,7 @@ const SERVER_MANAGED_USER_FIELDS = [
   'customBranding',
   'newsletterTemplate',
   'profileDecorations',
-  // Gallery, Music and Shop have their own settings pages; the shop, its
+  // Gallery, Music, Shop and Map have their own settings pages; the shop, its
   // orders and the sealed payment/Spotify secrets are written by API routes.
   'gallery',
   'gallerySectionTitle',
@@ -37,6 +37,8 @@ const SERVER_MANAGED_USER_FIELDS = [
   'musicSectionTitle',
   'shop',
   'shopSectionTitle',
+  'map',
+  'mapSectionTitle',
   'shopOrders',
   'hasShopAccess',
   'integrations',
@@ -2306,7 +2308,7 @@ function Editor({ user, section }) {
     })
   }, [user])
 
-  const DEFAULT_SECTION_ORDER = ['skills', 'work', 'education', 'writing', 'gallery', 'music', 'shop', 'guestbook', 'custom']
+  const DEFAULT_SECTION_ORDER = ['skills', 'work', 'education', 'writing', 'gallery', 'music', 'shop', 'map', 'guestbook', 'custom']
 
   const SECTION_LABELS = {
     skills: 'Skills & Tags',
@@ -2316,6 +2318,7 @@ function Editor({ user, section }) {
     gallery: 'Gallery',
     music: 'Music',
     shop: 'Shop',
+    map: 'Map',
     guestbook: 'Guest Book',
     custom: 'Custom Sections',
   }
@@ -2335,7 +2338,7 @@ function Editor({ user, section }) {
     newsletter: 'Newsletter Button',
   }
 
-  const DEFAULT_DIVIDERS_VISIBILITY = { skills: true, work: true, education: true, writing: true, gallery: true, music: true, shop: true, guestbook: true, custom: true }
+  const DEFAULT_DIVIDERS_VISIBILITY = { skills: true, work: true, education: true, writing: true, gallery: true, music: true, shop: true, map: true, guestbook: true, custom: true }
 
   const DIVIDERS_LABELS = {
     skills: 'Before Skills',
@@ -2345,6 +2348,7 @@ function Editor({ user, section }) {
     gallery: 'Before Gallery',
     music: 'Before Music',
     shop: 'Before Shop',
+    map: 'Before Map',
     guestbook: 'Before Guest Book',
     custom: 'Before Custom Sections',
   }
@@ -2372,6 +2376,7 @@ function Editor({ user, section }) {
         gallery: show,
         music: show,
         shop: show,
+        map: show,
         guestbook: show,
         custom: show
       }
@@ -4068,7 +4073,7 @@ function Editor({ user, section }) {
                   flex-direction: column;
                   gap: 0.5rem;
                 `}>
-                  {['skills', 'work', 'education', 'writing', 'gallery', 'music', 'shop', 'custom'].map((divider) => (
+                  {['skills', 'work', 'education', 'writing', 'gallery', 'music', 'shop', 'map', 'custom'].map((divider) => (
                     <div
                       key={divider}
                       css={css`

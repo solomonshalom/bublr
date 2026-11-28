@@ -20,6 +20,7 @@ import { SubscribeOrSign, GuestBookEntries } from '../../components/guestbook'
 import FollowButton from '../../components/follow-button'
 import { ProfileCanvas } from '../../components/profile-canvas'
 import GalleryBlock from '../../components/blocks/gallery-block'
+import MapBlock from '../../components/blocks/map/map-block'
 import MusicBlock from '../../components/blocks/music-block'
 import ShopGrid from '../../components/blocks/shop-grid'
 import { BlockStyles } from '../../components/blocks/tokens'
@@ -694,6 +695,7 @@ export default function Profile({ user, organizationSchema, profilePageSchema, b
   const hasGallery = (user.gallery?.albums || []).length > 0
   const hasMusic = (user.music?.tracks || []).length > 0 || user.musicLive === true
   const hasShop = (user.shopProducts || []).length > 0
+  const hasMap = (user.map?.places || []).length > 0
 
   // Theme-aware colors (matching app's --grey-1)
   const colors = {
@@ -712,7 +714,7 @@ export default function Profile({ user, organizationSchema, profilePageSchema, b
   return (
     <>
       <Global styles={globalStyles} />
-      {(hasGallery || hasMusic || hasShop) && <BlockStyles />}
+      {(hasGallery || hasMusic || hasShop || hasMap) && <BlockStyles />}
       <Head>
         {meta({
           title: `${user.displayName} (@${user.name}) | Bublr`,
@@ -1395,16 +1397,18 @@ export default function Profile({ user, organizationSchema, profilePageSchema, b
                   )
                 }
 
-                // Gallery, Music and Shop blocks (components/blocks)
+                // Gallery, Music, Shop and Map blocks (components/blocks)
                 if (
                   (sectionType === 'gallery' && hasGallery) ||
                   (sectionType === 'music' && hasMusic) ||
-                  (sectionType === 'shop' && hasShop)
+                  (sectionType === 'shop' && hasShop) ||
+                  (sectionType === 'map' && hasMap)
                 ) {
                   const titles = {
                     gallery: user.gallerySectionTitle || 'Gallery',
                     music: user.musicSectionTitle || 'Music',
                     shop: user.shopSectionTitle || 'Shop',
+                    map: user.mapSectionTitle || 'Map',
                   }
                   return (
                     <div key={sectionType} id={sectionType}>
@@ -1422,6 +1426,7 @@ export default function Profile({ user, organizationSchema, profilePageSchema, b
                       {sectionType === 'shop' && (
                         <ShopGrid products={user.shopProducts} username={user.name} onCustomDomain={user.isCustomDomain === true} />
                       )}
+                      {sectionType === 'map' && <MapBlock map={user.map} />}
                     </div>
                   )
                 }

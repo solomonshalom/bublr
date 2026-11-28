@@ -160,6 +160,13 @@ const ShopIcon = () => (
   </svg>
 )
 
+const MapIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 10c0 4.99-5.54 10.19-7.4 11.79a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0" />
+    <circle cx="12" cy="10" r="3" />
+  </svg>
+)
+
 const ChevronLeftIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <polyline points="15 18 9 12 15 6" />
@@ -179,6 +186,7 @@ const settingsLinks = [
   { href: '/dashboard/settings/gallery', label: 'Gallery', icon: <GalleryIcon /> },
   { href: '/dashboard/settings/music', label: 'Music', icon: <MusicIcon /> },
   { href: '/dashboard/settings/shop', label: 'Shop', icon: <ShopIcon /> },
+  { href: '/dashboard/settings/map', label: 'Map', icon: <MapIcon /> },
   { href: '/dashboard/settings/advanced', label: 'Advanced', icon: <AdvancedIcon /> },
   { href: '/dashboard/settings/developer', label: 'Developer', icon: <DeveloperIcon /> },
 ]
