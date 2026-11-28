@@ -25,6 +25,8 @@ export const RESERVED_USERNAMES = new Set([
   '500',
   // static asset folders and likely future pages
   'images',
+  'map-search',
+  'map-tiles',
   'static',
   'public',
   'admin',

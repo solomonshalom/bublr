@@ -12,8 +12,9 @@
  * Pure data: safe to import on the server and in tests.
  */
 
-export const OPENFREEMAP_TILES = 'https://tiles.openfreemap.org/planet'
-export const OPENFREEMAP_GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf'
+export const OPENFREEMAP_ORIGIN = 'https://tiles.openfreemap.org'
+export const OPENFREEMAP_TILES = `${OPENFREEMAP_ORIGIN}/planet`
+export const OPENFREEMAP_GLYPHS = `${OPENFREEMAP_ORIGIN}/fonts/{fontstack}/{range}.pbf`
 
 const FONT = {
   regular: ['Noto Sans Regular'],
@@ -35,6 +36,31 @@ const POI_COLORS = {
   education: '#A47B3E',
   service: '#7C8794',
 }
+
+const POI_COLORS_NIGHT = {
+  food: '#D27A33',
+  cafe: '#C9712D',
+  shop: '#4D72D1',
+  lodging: '#7C64D3',
+  park: '#3C8F53',
+  culture: '#8C5DBB',
+  transit: '#3F66C6',
+  health: '#C9464E',
+  education: '#9A7742',
+  service: '#5F6C84',
+}
+
+// A few hundred stars behind the globe at night: tiny radial gradients on two
+// tile sizes that don't line up, so the pattern doesn't visibly repeat.
+function starLayer(tile, stars) {
+  return stars
+    .map(([x, y, r, a]) => `radial-gradient(${r}px ${r}px at ${x}px ${y}px, rgba(255,255,255,${a}) 50%, transparent 100%) 0 0 / ${tile}px ${tile}px repeat`)
+    .join(', ')
+}
+const STARS = [
+  starLayer(173, [[12, 22, 1, 0.8], [61, 140, 0.8, 0.5], [97, 48, 1.1, 0.7], [139, 101, 0.7, 0.45], [33, 87, 0.6, 0.4], [158, 9, 0.9, 0.6]]),
+  starLayer(251, [[40, 190, 0.9, 0.55], [118, 23, 0.7, 0.4], [201, 134, 1.2, 0.75], [229, 61, 0.6, 0.35], [77, 241, 0.8, 0.5]]),
+].join(', ')
 
 export const PALETTES = {
   streets: {
@@ -200,60 +226,62 @@ export const PALETTES = {
     poiMuted: '#A9A9A9',
     peak: '#A0A0A0',
   },
+  // A night palette (after Mapbox Standard at night) rather than the flat
+  // grey of the old Mapbox Dark, so a dark profile's map still has colour.
   dark: {
-    space: 'radial-gradient(circle at 50% 45%, #1f2126 0%, #111216 60%, #07080a 100%)',
-    sky: '#1c1e22',
-    horizon: '#2b2d31',
-    fog: '#191a1d',
-    bg: '#343332',
-    water: '#191A1A',
-    waterLine: '#1D1F1F',
-    waterText: '#6A7373',
-    wood: '#30332F',
-    grass: '#323531',
-    park: '#2E332E',
-    parkText: '#6F786E',
-    farmland: '#333331',
-    sand: '#383733',
-    ice: '#3A3A3A',
-    wetland: '#2F3432',
-    rock: '#373635',
-    residential: '#353433',
-    hospital: '#3A3434',
-    school: '#383632',
-    cemetery: '#303330',
-    pitch: '#313530',
-    industrial: '#363534',
-    building: '#2C2B2A',
-    buildingOutline: '#272625',
-    extrusion: '#2E2D2C',
-    aeroway: '#3B3A3D',
-    motorway: '#5E5D5A',
-    motorwayCase: '#2A2928',
-    trunk: '#565552',
-    trunkCase: '#2A2928',
-    primary: '#4F4E4B',
-    primaryCase: '#2A2928',
-    minor: '#464542',
-    minorCase: '#2D2C2B',
-    service: '#41403E',
-    path: '#4D4C49',
-    rail: '#4A4947',
-    ferry: '#2E3B45',
-    tunnel: '#3B3A38',
-    boundary: '#6A6575',
-    boundaryState: '#55525C',
-    text: '#9E9E9E',
-    halo: '#1B1B1B',
-    roadText: '#8E8E8C',
-    placeText: '#A8A8A8',
-    cityText: '#D4D4D4',
-    stateText: '#7A7A7A',
-    countryText: '#C2C2C2',
-    poiText: '#8A8A88',
-    poiIcons: null,
-    poiMuted: '#6E6E6C',
-    peak: '#8A8A88',
+    space: `${STARS}, radial-gradient(ellipse at 50% 55%, #1c2a4a 0%, #0d1429 46%, #05070f 100%)`,
+    sky: '#0b1222',
+    horizon: '#3d5a9e',
+    fog: '#17223f',
+    bg: '#242C3B',
+    water: '#0D182B',
+    waterLine: '#15253D',
+    waterText: '#6F8FBA',
+    wood: '#1D2C2A',
+    grass: '#1F2D2C',
+    park: '#1A3028',
+    parkText: '#6FA085',
+    farmland: '#212834',
+    sand: '#2A2C31',
+    ice: '#2D3545',
+    wetland: '#1C2C30',
+    rock: '#262B34',
+    residential: '#262E3D',
+    hospital: '#2E2531',
+    school: '#29293B',
+    cemetery: '#1E2C2A',
+    pitch: '#1C2E29',
+    industrial: '#28303E',
+    building: '#2A3242',
+    buildingOutline: '#222A37',
+    extrusion: '#303A4D',
+    aeroway: '#272D3C',
+    motorway: '#7184B0',
+    motorwayCase: '#141A25',
+    trunk: '#5E6F98',
+    trunkCase: '#141A25',
+    primary: '#4A5778',
+    primaryCase: '#161C27',
+    minor: '#3A4562',
+    minorCase: '#18202B',
+    service: '#323C55',
+    path: '#4A566F',
+    rail: '#414B63',
+    ferry: '#33598A',
+    tunnel: '#2A3244',
+    boundary: '#717DA3',
+    boundaryState: '#4B5572',
+    text: '#AEB8CA',
+    halo: '#10151F',
+    roadText: '#9AA6BC',
+    placeText: '#BCC5D5',
+    cityText: '#E8EDF5',
+    stateText: '#8490A8',
+    countryText: '#D5DCE8',
+    poiText: null,
+    poiIcons: POI_COLORS_NIGHT,
+    poiTextLight: true,
+    peak: '#9AA6BC',
   },
 }
 
@@ -454,8 +482,8 @@ function layers(p, base) {
     filter: ['!=', ['get', 'brunnel'], 'tunnel'],
     paint: { 'fill-color': p.water, 'fill-antialias': true, 'fill-outline-color': p.water },
   })
-  if (!isDark && base !== 'light') {
-    // The soft darker rim along shores that Mapbox Streets has.
+  if (base !== 'light') {
+    // The soft rim along shores that Mapbox Streets has.
     add({
       id: 'water-shore',
       type: 'line',
@@ -485,7 +513,7 @@ function layers(p, base) {
     minzoom: 11,
     filter: ['all', isLine, classIs('runway', 'taxiway')],
     paint: {
-      'line-color': isDark ? '#4a494c' : '#D3D0DD',
+      'line-color': isDark ? '#323A4C' : '#D3D0DD',
       'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 11, ['match', ['get', 'class'], 'runway', 2, 0.5], 17, ['match', ['get', 'class'], 'runway', 60, 16]],
     },
   })
@@ -777,7 +805,7 @@ function layers(p, base) {
       'icon-text-fit': 'both',
       'icon-text-fit-padding': [1, 4, 1, 4],
     },
-    paint: { 'text-color': isDark ? '#d4d4d4' : '#3b3b3b' },
+    paint: { 'text-color': isDark ? '#C8D0DE' : '#3b3b3b' },
   })
   add({
     id: 'housenumber',
@@ -786,7 +814,7 @@ function layers(p, base) {
     'source-layer': 'housenumber',
     minzoom: 17,
     layout: { 'text-field': ['get', 'housenumber'], 'text-font': FONT.regular, 'text-size': 10, 'text-padding': 4 },
-    paint: { 'text-color': isDark ? '#6e6d6b' : '#A39D93', 'text-halo-color': p.halo, 'text-halo-width': 1 },
+    paint: { 'text-color': isDark ? '#62708A' : '#A39D93', 'text-halo-color': p.halo, 'text-halo-width': 1 },
   })
   add({
     id: 'poi',
@@ -813,7 +841,7 @@ function layers(p, base) {
     },
     paint: {
       ...halo(p, 1.4),
-      'text-color': muted ? p.poiText : matchPoiGroup(group => darken(p.poiIcons[group] || POI_COLORS.service)),
+      'text-color': muted ? p.poiText : matchPoiGroup(group => labelTone(p)(p.poiIcons[group] || POI_COLORS.service)),
     },
   })
   add({
@@ -832,7 +860,7 @@ function layers(p, base) {
       'text-offset': [0, 1],
       'text-max-width': 8,
     },
-    paint: { ...halo(p), 'text-color': muted ? p.poiText : darken(POI_COLORS.transit) },
+    paint: { ...halo(p), 'text-color': muted ? p.poiText : labelTone(p)(p.poiIcons.transit) },
   })
   add({
     id: 'peak',
@@ -999,6 +1027,18 @@ export function darken(hex, amount = 0.28) {
   const channel = shift => Math.round(((value >> shift) & 255) * (1 - amount))
   return `#${[16, 8, 0].map(s => channel(s).toString(16).padStart(2, '0')).join('')}`
 }
+
+/** A lighter tint, for POI labels on the night map. */
+export function lighten(hex, amount = 0.45) {
+  const value = parseInt(String(hex).slice(1), 16)
+  const channel = shift => {
+    const c = (value >> shift) & 255
+    return Math.round(c + (255 - c) * amount)
+  }
+  return `#${[16, 8, 0].map(s => channel(s).toString(16).padStart(2, '0')).join('')}`
+}
+
+const labelTone = p => color => (p.poiTextLight ? lighten(color) : darken(color))
 
 /** Colours the browser uses to draw the POI icons. */
 export function poiIconColor(base, group) {

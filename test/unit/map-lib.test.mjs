@@ -132,7 +132,7 @@ test('map: Photon results read like Mapbox geocoder suggestions', () => {
 
 test('map: search URLs carry the map centre and only Photon languages', () => {
   const url = new URL(map.photonSearchUrl('café odeon', { lat: 47.37689, lng: 368.54169, zoom: 12.6, lang: 'de-CH' }))
-  assert.equal(url.origin + url.pathname, 'https://photon.komoot.io/api/')
+  assert.equal(url.origin + url.pathname, 'https://photon.komoot.io/api')
   assert.equal(url.searchParams.get('q'), 'café odeon')
   assert.equal(url.searchParams.get('lat'), '47.3769')
   assert.equal(url.searchParams.get('lon'), '8.5417')
@@ -178,6 +178,32 @@ test('map styles: each POI class belongs to one group', () => {
   assert.equal(new Set(all).size, all.length)
   assert.equal(mapStyle.darken('#FFFFFF', 0.5), '#808080')
   assert.equal(mapStyle.poiIconColor('light', 'food'), mapStyle.PALETTES.light.poiMuted)
+})
+
+test('map styles: the night map has coloured POIs with light labels and stars', () => {
+  assert.equal(mapStyle.lighten('#000000', 0.5), '#808080')
+  const dark = mapStyle.buildMapStyle('dark')
+  const poi = dark.layers.find(l => l.id === 'poi')
+  const colours = JSON.stringify(poi.paint['text-color'])
+  assert.ok(colours.includes(mapStyle.lighten(mapStyle.poiIconColor('dark', 'food'))))
+  assert.notEqual(mapStyle.poiIconColor('dark', 'food'), mapStyle.poiIconColor('dark', 'shop'))
+  assert.ok(mapStyle.spaceBackground('dark').includes('rgba(255,255,255'))
+})
+
+test('map: the fallback routes for tiles and search are reserved and proxied', async () => {
+  const { isReservedUsername } = await import('../../src/lib/reserved-usernames.js')
+  assert.equal(isReservedUsername('map-tiles'), true)
+  assert.equal(isReservedUsername('map-search'), true)
+  const { createRequire } = await import('node:module')
+  const config = createRequire(import.meta.url)('../../next.config.js')
+  const rewrites = await config.rewrites()
+  assert.deepEqual(
+    rewrites.map(r => [r.source, r.destination]),
+    [
+      ['/map-tiles/:path*', `${mapStyle.OPENFREEMAP_ORIGIN}/:path*`],
+      ['/map-search/:path*', `${map.PHOTON_URL}/:path*`],
+    ]
+  )
 })
 
 test('public user: the map goes out normalised', () => {

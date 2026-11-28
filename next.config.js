@@ -14,6 +14,15 @@ module.exports = {
       },
     ]
   },
+  // Same-origin routes to the map's tile and search services. The map tries
+  // the services directly first and falls back to these when a visitor's
+  // network or browser can't reach them (src/components/blocks/map).
+  async rewrites() {
+    return [
+      { source: '/map-tiles/:path*', destination: 'https://tiles.openfreemap.org/:path*' },
+      { source: '/map-search/:path*', destination: 'https://photon.komoot.io/:path*' },
+    ]
+  },
   reactStrictMode: true,
   // Enable features for improved SEO and performance
   experimental: {

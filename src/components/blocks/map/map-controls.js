@@ -1,7 +1,7 @@
 /** @jsxImportSource @emotion/react */
 import { useEffect, useRef, useState } from 'react'
 
-import { BASE_STYLES, STYLE_LABELS, fromPhotonResponse, parseCoordinates, photonSearchUrl, searchPlaces } from '../../../lib/map'
+import { BASE_STYLES, PHOTON_URL, STYLE_LABELS, fromPhotonResponse, parseCoordinates, photonSearchUrl, searchPlaces } from '../../../lib/map'
 import { PALETTES } from '../../../lib/map-style'
 
 /**
@@ -11,6 +11,26 @@ import { PALETTES } from '../../../lib/map-style'
  * rendered into the control slots MapLibre gives a custom control, so they
  * stack with the built-in controls exactly as on a Mapbox map.
  */
+
+// Photon is asked directly; if that fails (a blocked host, a network that
+// can't reach it), the same request goes through Bublr's /map-search route
+// (next.config.js), and later searches on this page go there straight away.
+let photonViaBublr = false
+
+export async function fetchPhoton(url, init) {
+  const viaBublr = () => fetch(url.replace(PHOTON_URL, `${window.location.origin}/map-search`), init)
+  if (photonViaBublr) return viaBublr()
+  try {
+    const response = await fetch(url, init)
+    if (response.ok) return response
+    if (response.status === 400) return response
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error
+  }
+  const response = await viaBublr()
+  if (response.ok) photonViaBublr = true
+  return response
+}
 
 /** A MapLibre IControl whose element React renders into with a portal. */
 export class PortalControl {
@@ -112,7 +132,7 @@ export function Geocoder({ mode = 'world', places = [], getProximity, onSelect, 
       try {
         let list = cache.current.get(url)
         if (!list) {
-          const response = await fetch(url, { signal: controller?.signal })
+          const response = await fetchPhoton(url, { signal: controller?.signal })
           if (!response.ok) throw new Error(`Search failed (${response.status})`)
           list = fromPhotonResponse(await response.json())
           cache.current.set(url, list)

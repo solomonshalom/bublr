@@ -17,9 +17,9 @@ import {
   resolveBaseStyle,
   tripLine,
 } from '../../../lib/map'
-import { buildMapStyle, spaceBackground } from '../../../lib/map-style'
+import { OPENFREEMAP_ORIGIN, buildMapStyle, spaceBackground } from '../../../lib/map-style'
 import { blockTokens } from '../tokens'
-import { Geocoder, PortalControl, StyleSwitcher } from './map-controls'
+import { Geocoder, PortalControl, StyleSwitcher, fetchPhoton } from './map-controls'
 import { addMissingIcon } from './map-icons'
 
 /**
@@ -53,6 +53,44 @@ const POPUP_OFFSET = {
   'bottom-right': [-LINEAR, (MARKER_HEIGHT - MARKER_RADIUS + LINEAR) * -1],
   left: [MARKER_RADIUS, (MARKER_HEIGHT - MARKER_RADIUS) * -1],
   right: [-MARKER_RADIUS, (MARKER_HEIGHT - MARKER_RADIUS) * -1],
+}
+
+// Tiles and fonts come straight from OpenFreeMap. Some networks and browser
+// filters can't reach it, so if its TileJSON fails or hasn't arrived after a
+// few seconds, the map reloads through Bublr's own /map-tiles route
+// (next.config.js) and this browser keeps using that route for a few days.
+const ROUTE_KEY = 'bublr:map-tiles-route'
+const ROUTE_TTL = 3 * 24 * 60 * 60 * 1000
+const TILEJSON_TIMEOUT = 8000
+let tileRoute = null
+
+function getTileRoute() {
+  if (tileRoute) return tileRoute
+  tileRoute = 'direct'
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(ROUTE_KEY) || 'null')
+    if (saved?.route === 'bublr' && Date.now() - saved.at < ROUTE_TTL) tileRoute = 'bublr'
+  } catch (_) {
+    // Storage blocked: start direct every time.
+  }
+  return tileRoute
+}
+
+function setTileRoute(route) {
+  tileRoute = route
+  try {
+    if (route === 'bublr') window.localStorage.setItem(ROUTE_KEY, JSON.stringify({ route, at: Date.now() }))
+    else window.localStorage.removeItem(ROUTE_KEY)
+  } catch (_) {
+    // Remembering is only a convenience.
+  }
+}
+
+function transformRequest(url) {
+  if (getTileRoute() === 'bublr' && url.startsWith(`${OPENFREEMAP_ORIGIN}/`)) {
+    return { url: `${window.location.origin}/map-tiles/${url.slice(OPENFREEMAP_ORIGIN.length + 1)}` }
+  }
+  return undefined
 }
 
 let maplibrePromise = null
@@ -179,6 +217,8 @@ const MapBlock = forwardRef(function MapBlock(
   const [visible, setVisible] = useState(editable)
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [tilesFailed, setTilesFailed] = useState(false)
+  const retryRef = useRef(null)
   const [activeId, setActiveId] = useState(null)
   const activeRef = useRef(null)
   activeRef.current = activeId
@@ -314,7 +354,7 @@ const MapBlock = forwardRef(function MapBlock(
       if (!entry) return
       try {
         const lang = typeof navigator !== 'undefined' ? navigator.language : ''
-        const response = await fetch(photonReverseUrl(lat, lng, { lang }))
+        const response = await fetchPhoton(photonReverseUrl(lat, lng, { lang }))
         if (!response.ok) throw new Error(String(response.status))
         const [result] = fromPhotonResponse(await response.json())
         if (draftRef.current !== entry) return
@@ -373,6 +413,7 @@ const MapBlock = forwardRef(function MapBlock(
             cooperativeGestures: !editable,
             maxPitch: 70,
             fadeDuration: 200,
+            transformRequest,
             ...camera,
           })
         } catch (error) {
@@ -416,9 +457,57 @@ const MapBlock = forwardRef(function MapBlock(
           m.getContainer().querySelector('.maplibregl-ctrl-attrib.maplibregl-compact')?.classList.remove('maplibregl-compact-show')
           setReady(true)
         })
+        // Tile source health: switch to the /map-tiles route once, then
+        // say so if that fails too, rather than showing an empty globe.
+        let switching = false
+        let watchdog = null
+        const hasTileJson = () => {
+          const source = m.getSource('openmaptiles')
+          return Array.isArray(source?.tiles) && source.tiles.length > 0
+        }
+        const reloadBasemap = () => {
+          switching = true
+          m.once('style.load', () => {
+            switching = false
+          })
+          m.setStyle(buildMapStyle(latest.current.base, { trip: latest.current.trip, tripColor: TRIP_COLOR }), { diff: false })
+          armWatchdog()
+        }
+        const onTilesFailing = () => {
+          if (switching || mapRef.current !== m) return
+          if (getTileRoute() === 'direct') {
+            setTileRoute('bublr')
+            reloadBasemap()
+          } else if (!hasTileJson()) {
+            setTilesFailed(true)
+          }
+        }
+        function armWatchdog() {
+          clearTimeout(watchdog)
+          watchdog = setTimeout(() => {
+            if (mapRef.current === m && !hasTileJson()) onTilesFailing()
+          }, TILEJSON_TIMEOUT)
+        }
+        armWatchdog()
+        m.once('remove', () => clearTimeout(watchdog))
+        retryRef.current = () => {
+          setTilesFailed(false)
+          setTileRoute('direct')
+          reloadBasemap()
+        }
+
         m.on('error', event => {
-          const message = String(event?.error?.message || '')
-          if (/webgl/i.test(message)) setFailed(true)
+          const error = event?.error
+          const message = String(error?.message || '')
+          if (/webgl/i.test(message)) {
+            setFailed(true)
+            return
+          }
+          const url = String(error?.url || '')
+          const fromTiles = event?.sourceId === 'openmaptiles' || url.includes('tiles.openfreemap.org') || url.includes('/map-tiles/')
+          // A missing tile (404) is normal; a failed TileJSON or a request
+          // that never got an answer (status 0) means the host is unreachable.
+          if (fromTiles && (!hasTileJson() || !error?.status)) onTilesFailing()
         })
 
         if (editable) {
@@ -608,6 +697,15 @@ const MapBlock = forwardRef(function MapBlock(
       <div className="bublr-map-frame" style={fullscreen ? undefined : { height: frameHeight }}>
         <div ref={containerRef} className="bublr-map-canvas" style={{ background: spaceBackground(base) }} />
         {!ready && !failed ? <div className="bublr-map-loading" aria-hidden="true" /> : null}
+        {tilesFailed && !failed ? (
+          <div className="bublr-map-failed is-tiles">
+            <strong>The map couldn’t load.</strong>
+            <span>Your network may be blocking map tiles.</span>
+            <button type="button" onClick={() => retryRef.current?.()}>
+              Try again
+            </button>
+          </div>
+        ) : null}
         {failed ? (
           <div className="bublr-map-failed">
             <strong>The map can’t be shown in this browser.</strong>
@@ -724,6 +822,43 @@ const wrapperStyle = css`
     text-align: center;
     font-size: 13px;
     color: var(--blk-muted);
+  }
+
+  .bublr-map-failed.is-tiles {
+    inset: auto 50% 50% auto;
+    transform: translate(50%, 50%);
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 2px;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    padding: 12px 16px;
+    border-radius: 6px;
+    background: #fff;
+    color: #404040;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
+    font: 12px/18px 'Helvetica Neue', Arial, Helvetica, sans-serif;
+    z-index: 3;
+  }
+
+  .bublr-map-failed.is-tiles strong {
+    color: #1f1f1f;
+    font-size: 13px;
+  }
+
+  .bublr-map-failed.is-tiles button {
+    margin-top: 8px;
+    padding: 5px 12px;
+    border: 0;
+    border-radius: 4px;
+    background: #4264fb;
+    color: #fff;
+    font: 700 12px/18px 'Helvetica Neue', Arial, Helvetica, sans-serif;
+    cursor: pointer;
+  }
+
+  .bublr-map-failed.is-tiles button:hover {
+    background: #314ccd;
   }
 
   /* Store-locator list of places */

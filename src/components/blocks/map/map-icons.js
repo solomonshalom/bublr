@@ -40,7 +40,7 @@ function drawPoi(base, group) {
   const c = size / 2
   ctx.beginPath()
   ctx.arc(c, c, 8.6, 0, Math.PI * 2)
-  ctx.fillStyle = base === 'dark' ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.95)'
+  ctx.fillStyle = base === 'dark' ? 'rgba(9,13,22,0.75)' : 'rgba(255,255,255,0.95)'
   ctx.fill()
   ctx.beginPath()
   ctx.arc(c, c, 7.6, 0, Math.PI * 2)
@@ -52,7 +52,7 @@ function drawPoi(base, group) {
   ctx.save()
   ctx.translate(c - box / 2, c - box / 2)
   ctx.scale(box / 24, box / 24)
-  ctx.strokeStyle = base === 'dark' ? '#d8d8d6' : '#ffffff'
+  ctx.strokeStyle = base === 'dark' ? '#F2F4F8' : '#ffffff'
   ctx.lineWidth = group === 'health' ? 4 : 2.6
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
@@ -112,10 +112,10 @@ function drawShield(base) {
   ctx.arcTo(1, h - 1, 1, 1, r)
   ctx.arcTo(1, 1, w - 1, 1, r)
   ctx.closePath()
-  ctx.fillStyle = dark ? '#4a4947' : '#ffffff'
+  ctx.fillStyle = dark ? '#2E3748' : '#ffffff'
   ctx.fill()
   ctx.lineWidth = 1
-  ctx.strokeStyle = dark ? '#5e5d5a' : '#c9c3b8'
+  ctx.strokeStyle = dark ? '#46516A' : '#c9c3b8'
   ctx.stroke()
   // Stretch through the middle only, so the corners stay round.
   return {

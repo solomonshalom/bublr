@@ -271,7 +271,8 @@ export function photonSearchUrl(query, { lat, lng, zoom, lang, limit = 6 } = {})
   }
   const short = String(lang || '').slice(0, 2).toLowerCase()
   if (PHOTON_LANGS.includes(short)) params.set('lang', short)
-  return `${PHOTON_URL}/api/?${params.toString()}`
+  // No slash before '?': Bublr's /map-search fallback would redirect it.
+  return `${PHOTON_URL}/api?${params.toString()}`
 }
 
 export function photonReverseUrl(lat, lng, { lang } = {}) {
