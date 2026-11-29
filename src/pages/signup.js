@@ -1,7 +1,7 @@
 /** @jsxImportSource @emotion/react */
 import Head from 'next/head'
 import Link from 'next/link'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/router'
 import { css } from '@emotion/react'
 import { useAuthState } from 'react-firebase-hooks/auth'
@@ -12,7 +12,7 @@ import { ensureUserDocument } from '../lib/db'
 import meta from '../components/meta'
 import Spinner from '../components/spinner'
 import CTAButton from '../components/cta-button'
-import { FadeInGroup, FadeInItem } from '../components/fade-in'
+import { FadeInGroup, FadeInItem } from '../components/fade-in-css'
 
 // Map Firebase auth error codes to friendly, human messages
 function friendlyError(err) {
@@ -49,13 +49,17 @@ export default function SignUp() {
   const [error, setError] = useState(null)
 
   const busy = submitting || googleLoading
+  // While a sign-in here is finishing, it decides where to go (onboarding for
+  // a new home), not the "already signed in" redirect below
+  const signingIn = useRef(false)
+  const [redirectChecked, setRedirectChecked] = useState(false)
 
   // Already authenticated? Send them straight to the dashboard.
   useEffect(() => {
-    if (user && !loading) {
+    if (user && !loading && redirectChecked && !signingIn.current) {
       router.replace('/dashboard')
     }
-  }, [user, loading, router])
+  }, [user, loading, redirectChecked, router])
 
   // Complete the Google redirect flow (mobile/Safari fallback) on return.
   useEffect(() => {
@@ -63,8 +67,9 @@ export default function SignUp() {
       .getRedirectResult()
       .then(async result => {
         if (result?.user) {
-          await ensureUserDocument(result.user)
-          router.push('/dashboard')
+          signingIn.current = true
+          const isNew = await ensureUserDocument(result.user)
+          router.push(isNew ? '/onboarding' : '/dashboard')
         }
       })
       .catch(err => {
@@ -72,11 +77,13 @@ export default function SignUp() {
           setError('Sign-in was interrupted. Please try again.')
         }
       })
+      .finally(() => setRedirectChecked(true))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const handleGoogle = async () => {
     if (busy) return
+    signingIn.current = true
     setGoogleLoading(true)
     setError(null)
 
@@ -86,8 +93,9 @@ export default function SignUp() {
 
     try {
       const cred = await auth.signInWithPopup(provider)
-      await ensureUserDocument(cred.user)
-      router.push('/dashboard')
+      // New homes go through onboarding first
+      const isNew = await ensureUserDocument(cred.user)
+      router.push(isNew ? '/onboarding' : '/dashboard')
     } catch (err) {
       // Popup unavailable (mobile/Safari/blocked) — fall back to redirect.
       if (
@@ -107,6 +115,7 @@ export default function SignUp() {
       ) {
         setError(friendlyError(err))
       }
+      signingIn.current = false
       setGoogleLoading(false)
     }
   }
@@ -128,6 +137,7 @@ export default function SignUp() {
     }
 
     setSubmitting(true)
+    signingIn.current = true
     try {
       let cred
       let isNewUser = false
@@ -144,6 +154,7 @@ export default function SignUp() {
         }
       }
 
+      let createdHome = false
       if (isNewUser) {
         const displayName = trimmedEmail.split('@')[0]
         try {
@@ -151,13 +162,14 @@ export default function SignUp() {
         } catch (_) {
           // non-fatal — the profile doc is the source of truth
         }
-        await ensureUserDocument(cred.user, { displayName })
+        createdHome = await ensureUserDocument(cred.user, { displayName })
       } else {
-        await ensureUserDocument(cred.user)
+        createdHome = await ensureUserDocument(cred.user)
       }
 
-      router.push('/dashboard')
+      router.push(createdHome ? '/onboarding' : '/dashboard')
     } catch (err) {
+      signingIn.current = false
       setError(friendlyError(err))
       setSubmitting(false)
     }
@@ -523,7 +535,7 @@ function EyeOffIcon() {
 
 // Pexels — Lion's Head, Cape Town. Compressed delivery keeps the load light.
 const SIGNUP_IMAGE =
-  'https://images.pexels.com/photos/34568018/pexels-photo-34568018.jpeg?auto=compress&cs=tinysrgb&w=1600'
+  'https://images.pexels.com/photos/34568018/pexels-photo-34568018.jpeg?auto=compress&cs=tinysrgb&w=1100'
 
 const splitWrapStyles = css`
   display: flex;

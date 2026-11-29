@@ -167,6 +167,23 @@ const MapIcon = () => (
   </svg>
 )
 
+const PodcastIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="9" y="2" width="6" height="12" rx="3" />
+    <path d="M19 10v1a7 7 0 0 1-14 0v-1" />
+    <path d="M12 18v4" />
+    <path d="M8 22h8" />
+  </svg>
+)
+
+const LayoutIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="M9 3v18" />
+    <path d="M9 9h12" />
+  </svg>
+)
+
 const ChevronLeftIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <polyline points="15 18 9 12 15 6" />
@@ -183,8 +200,10 @@ const mainLinks = [
 const settingsLinks = [
   { href: '/dashboard/settings/personal', label: 'Personal', icon: <PersonalIcon /> },
   { href: '/dashboard/settings/customization', label: 'Customization', icon: <CustomizationIcon /> },
+  { href: '/dashboard/settings/layout', label: 'Layout & Theme', icon: <LayoutIcon /> },
   { href: '/dashboard/settings/gallery', label: 'Gallery', icon: <GalleryIcon /> },
   { href: '/dashboard/settings/music', label: 'Music', icon: <MusicIcon /> },
+  { href: '/dashboard/settings/podcast', label: 'Podcast', icon: <PodcastIcon /> },
   { href: '/dashboard/settings/shop', label: 'Shop', icon: <ShopIcon /> },
   { href: '/dashboard/settings/map', label: 'Map', icon: <MapIcon /> },
   { href: '/dashboard/settings/advanced', label: 'Advanced', icon: <AdvancedIcon /> },

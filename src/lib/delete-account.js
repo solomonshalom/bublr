@@ -1,4 +1,5 @@
 import firebase, { firestore } from './firebase'
+import { releaseDomains } from './custom-domains-server'
 
 /**
  * Deleting an account: everything a writer made on Bublr goes with them.
@@ -12,11 +13,7 @@ import firebase, { firestore } from './firebase'
  * (`user.delete()`); API routes have no admin credentials to do it.
  */
 
-export const DELETE_CONFIRM_PHRASE = 'delete my account'
-
-// How recently the caller must have signed in. Deleting everything is not
-// something a token left open in an old tab should be able to do.
-export const RECENT_SIGN_IN_SECONDS = 10 * 60
+export { DELETE_CONFIRM_PHRASE, RECENT_SIGN_IN_SECONDS } from './delete-account-constants'
 
 const CHUNK = 40
 
@@ -53,14 +50,6 @@ export function hasRenewingSubscription(user) {
   return !subscription.cancelAtPeriodEnd
 }
 
-async function removeDomainFromVercel(domain) {
-  const { VERCEL_TOKEN, VERCEL_PROJECT_ID, VERCEL_TEAM_ID } = process.env
-  if (!domain || !VERCEL_TOKEN || !VERCEL_PROJECT_ID) return
-  const base = `https://api.vercel.com/v9/projects/${VERCEL_PROJECT_ID}/domains/${encodeURIComponent(domain)}`
-  const url = VERCEL_TEAM_ID ? `${base}?teamId=${encodeURIComponent(VERCEL_TEAM_ID)}` : base
-  await fetch(url, { method: 'DELETE', headers: { Authorization: `Bearer ${VERCEL_TOKEN}` } })
-}
-
 export async function deleteAccountData(uid) {
   if (!uid || typeof uid !== 'string') throw new Error('deleteAccountData needs a uid')
 
@@ -77,7 +66,8 @@ export async function deleteAccountData(uid) {
   await inChunks(keyHashes, hash => firestore.collection('apiKeyLookup').doc(hash).delete())
 
   // 3. The custom domain goes back to its owner.
-  await bestEffort('custom domain', () => removeDomainFromVercel(user.customDomain?.domain))
+  //    Only hosts that were really this writer's (lib/custom-domains-server.js).
+  await bestEffort('custom domain', () => releaseDomains(uid, user.customDomain))
 
   // 4. Guest book entries left on this profile.
   await bestEffort('guest book', () => deleteQuery(userRef.collection('guestbook')))

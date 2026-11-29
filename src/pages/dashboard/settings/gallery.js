@@ -1,6 +1,6 @@
 /** @jsxImportSource @emotion/react */
 import { css } from '@emotion/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { firestore } from '../../../lib/firebase'
 import { MAX_ALBUMS, MAX_ITEMS_PER_ALBUM, cloudinaryPoster, normalizeGallery } from '../../../lib/gallery'
@@ -114,6 +114,17 @@ function Thumb({ item, isCover, onCover, onRemove, onLeft, onRight, onAlt, first
 function GalleryEditor({ user }) {
   const [gallery, setGallery] = useState(() => normalizeGallery(user.gallery))
   const [title, setTitle] = useState(user.gallerySectionTitle || '')
+  // Deleting is instant, so it can always be taken back for a little while
+  const [undo, setUndo] = useState(null)
+  const undoTimer = useRef(null)
+  const removeWithUndo = (label, change) =>
+    setGallery(current => {
+      clearTimeout(undoTimer.current)
+      setUndo({ label, before: current })
+      undoTimer.current = setTimeout(() => setUndo(null), 10000)
+      return change(current)
+    })
+  useEffect(() => () => clearTimeout(undoTimer.current), [])
 
   const status = useAutosave({ gallery, title }, value =>
     firestore.collection('users').doc(user.id).update({
@@ -172,6 +183,39 @@ function GalleryEditor({ user }) {
         </div>
       </DsSection>
 
+      {undo ? (
+        <div
+          role="status"
+          css={css`
+            position: sticky;
+            top: calc(var(--page-header-height, 3.25rem) + 0.5rem);
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin: -0.5rem 0 1.75rem 0;
+            padding: 0.6rem 0.75rem 0.6rem 1rem;
+            border-radius: 8px;
+            border: 1px solid var(--accent-border);
+            background: var(--accent-soft);
+            font-size: 0.85rem;
+            color: var(--grey-4);
+          `}
+        >
+          <span>{undo.label}</span>
+          <DsButton
+            size="sm"
+            onClick={() => {
+              setGallery(undo.before)
+              setUndo(null)
+            }}
+          >
+            ↶ Undo
+          </DsButton>
+        </div>
+      ) : null}
+
       <DsSection
         title="Albums"
         description={`Up to ${MAX_ALBUMS} albums of ${MAX_ITEMS_PER_ALBUM} photos or short videos each. The first photo is the cover unless you pick another.`}
@@ -193,7 +237,7 @@ function GalleryEditor({ user }) {
                   type="button"
                   css={iconButton}
                   aria-label="Delete album"
-                  onClick={() => setGallery(c => ({ ...c, albums: c.albums.filter(a => a.id !== album.id) }))}
+                  onClick={() => removeWithUndo(`Album “${album.title || 'Untitled'}” deleted.`, c => ({ ...c, albums: c.albums.filter(a => a.id !== album.id) }))}
                 >
                   ×
                 </button>
@@ -208,9 +252,11 @@ function GalleryEditor({ user }) {
                     last={index === album.items.length - 1}
                     onCover={() => updateAlbum(album.id, () => ({ cover: item.src }))}
                     onRemove={() =>
-                      updateAlbum(album.id, a => ({
-                        items: a.items.filter(i => i.id !== item.id),
-                        cover: a.cover === item.src ? null : a.cover,
+                      removeWithUndo('Photo removed.', c => ({
+                        ...c,
+                        albums: c.albums.map(a =>
+                          a.id === album.id ? { ...a, items: a.items.filter(i => i.id !== item.id), cover: a.cover === item.src ? null : a.cover } : a
+                        ),
                       }))
                     }
                     onLeft={() => updateAlbum(album.id, a => ({ items: moveItem(a.items, index, index - 1) }))}
@@ -251,7 +297,7 @@ function GalleryEditor({ user }) {
       <DsSection
         title="Preview"
         description="This is how it looks on your profile. Tap an album, then a photo."
-        action={user.name ? <DsButton size="sm" variant="outline" href={`/${user.name}#gallery`} target="_blank" rel="noreferrer">View profile</DsButton> : null}
+        action={user.name ? <DsButton size="sm" variant="outline" href={`/${user.name}?v=${Date.now().toString(36)}#gallery`} target="_blank" rel="noreferrer">View profile</DsButton> : null}
       >
         <div css={previewFrame}>
           {preview.albums.length ? <GalleryBlock gallery={preview} /> : <p css={helpText}>Your gallery is empty, so it’s hidden on your profile.</p>}

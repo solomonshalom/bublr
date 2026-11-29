@@ -12,6 +12,9 @@
 import { normalizeGallery } from './gallery'
 import { normalizeMusic } from './music'
 import { normalizeMap } from './map'
+import { normalizePodcast } from './podcast'
+import { normalizeLayout } from './profile-layout'
+import { normalizeThemeId } from './profile-themes'
 import { toPublicProduct } from './shop'
 import { hasVerifiedShopAccess, trustedProducts } from './shop-trust'
 
@@ -31,6 +34,8 @@ const PRIVATE_USER_FIELDS = [
   'integrations',
   'shopOrders',
   'shop',
+  // The podcast owner's email (for Apple/Spotify verification)
+  'podcastEmail',
 ]
 
 // Post fields readers don't need (who liked it, moderation bookkeeping, the
@@ -44,6 +49,8 @@ const PRIVATE_POST_FIELDS = [
   'moderatedAt',
   'announcedAt',
   'newsletterSentAt',
+  // Per-episode download counts
+  'podcastStats',
 ]
 
 const count = value => (Array.isArray(value) ? value.length : 0)
@@ -85,6 +92,11 @@ export function toPublicUser(user) {
   out.music = normalizeMusic(user.music)
   out.musicLive = out.music.mode === 'spotify' && user.integrations?.spotify?.status === 'connected'
   out.map = normalizeMap(user.map)
+  out.podcast = normalizePodcast(user.podcast)
+  out.profileLayout = normalizeLayout(user.profileLayout)
+  out.profileTheme = normalizeThemeId(user.profileTheme)
+  // Onboarding answers are the writer's own business
+  delete out.onboarding
   out.shopProducts = hasVerifiedShopAccess(user)
     ? trustedProducts(user).filter(p => p && p.active !== false && p.title).map(toPublicProduct)
     : []

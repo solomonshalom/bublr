@@ -1,4 +1,5 @@
 import firebase, { firestore } from './firebase'
+import { avatarUrl } from './avatar'
 
 async function createNotification(data) {
   try {
@@ -22,7 +23,7 @@ export async function notifyNewSubscriber(authorId, email, subscriberCount) {
       type: 'subscriber',
       actorId: null, // Anonymous subscriber
       actorName: maskedEmail,
-      actorPhoto: `https://api.dicebear.com/7.x/initials/svg?seed=${email}`,
+      actorPhoto: avatarUrl(email),
       postId: null,
       postTitle: null,
       postSlug: null,

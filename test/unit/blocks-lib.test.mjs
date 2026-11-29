@@ -234,16 +234,17 @@ test('gallery: only https media is kept; videos get a Cloudinary poster', () => 
 
 // ---------------------------------------------------------------- sections
 
-test('profile sections: Gallery, Music, Shop and Map join older saved orders', () => {
-  assert.deepEqual(withBlockSections(['skills', 'writing', 'guestbook']), ['skills', 'writing', 'gallery', 'music', 'shop', 'map', 'guestbook'])
-  assert.deepEqual(withBlockSections(['shop', 'skills']), ['shop', 'map', 'skills', 'gallery', 'music'])
-  assert.deepEqual(withBlockSections(['skills', 'skills']), ['skills', 'gallery', 'music', 'shop', 'map'])
-  // Orders saved before the map existed get it right after the shop.
+test('profile sections: Gallery, Music, Podcast, Shop and Map join older saved orders', () => {
+  assert.deepEqual(withBlockSections(['skills', 'writing', 'guestbook']), ['skills', 'writing', 'gallery', 'music', 'podcast', 'shop', 'map', 'guestbook'])
+  assert.deepEqual(withBlockSections(['shop', 'skills']), ['shop', 'map', 'skills', 'gallery', 'music', 'podcast'])
+  assert.deepEqual(withBlockSections(['skills', 'skills']), ['skills', 'gallery', 'music', 'podcast', 'shop', 'map'])
+  // Orders saved before the map existed get it right after the shop, and the
+  // podcast right after the music.
   assert.deepEqual(
     withBlockSections(['skills', 'work', 'education', 'writing', 'gallery', 'music', 'shop', 'guestbook', 'custom']),
-    ['skills', 'work', 'education', 'writing', 'gallery', 'music', 'shop', 'map', 'guestbook', 'custom']
+    ['skills', 'work', 'education', 'writing', 'gallery', 'music', 'podcast', 'shop', 'map', 'guestbook', 'custom']
   )
-  assert.deepEqual(withBlockSections(['music', 'writing', 'shop', 'gallery']), ['music', 'writing', 'shop', 'map', 'gallery'])
+  assert.deepEqual(withBlockSections(['music', 'writing', 'shop', 'gallery']), ['music', 'podcast', 'writing', 'shop', 'map', 'gallery'])
 })
 
 test('reserved usernames: the custom-domain shop path is reserved', () => {

@@ -13,25 +13,26 @@ export const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)'
 export const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
 
 export const blockTokens = css`
-  --blk-fg: rgb(33, 37, 41);
-  --blk-muted: rgba(33, 37, 41, 0.6);
-  --blk-secondary: rgba(0, 0, 0, 0.04);
-  --blk-secondary-strong: rgba(0, 0, 0, 0.075);
-  --blk-highlight: rgba(0, 0, 0, 0.035);
-  --blk-border: rgb(222, 223, 223);
-  --blk-ring: rgba(33, 37, 41, 0.2);
-  --blk-bg: var(--grey-1, #fcfcfc);
+  /* --pf-* are set by a profile theme (lib/profile-themes.js) */
+  --blk-fg: var(--pf-fg, rgb(33, 37, 41));
+  --blk-muted: var(--pf-muted, rgba(33, 37, 41, 0.6));
+  --blk-secondary: var(--pf-secondary, rgba(0, 0, 0, 0.04));
+  --blk-secondary-strong: var(--pf-secondary-strong, rgba(0, 0, 0, 0.075));
+  --blk-highlight: var(--pf-highlight, rgba(0, 0, 0, 0.035));
+  --blk-border: var(--pf-border, rgb(222, 223, 223));
+  --blk-ring: var(--pf-ring, rgba(33, 37, 41, 0.2));
+  --blk-bg: var(--pf-bg, var(--grey-1, #fcfcfc));
   --blk-shadow: 0 4px 12px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
   --blk-danger: #dc2626;
 
   [data-theme='dark'] & {
-    --blk-fg: rgb(229, 231, 235);
-    --blk-muted: rgba(229, 231, 235, 0.6);
-    --blk-secondary: rgba(255, 255, 255, 0.06);
-    --blk-secondary-strong: rgba(255, 255, 255, 0.11);
-    --blk-highlight: rgba(255, 255, 255, 0.055);
-    --blk-border: rgba(255, 255, 255, 0.15);
-    --blk-ring: rgba(229, 231, 235, 0.22);
+    --blk-fg: var(--pf-fg, rgb(229, 231, 235));
+    --blk-muted: var(--pf-muted, rgba(229, 231, 235, 0.6));
+    --blk-secondary: var(--pf-secondary, rgba(255, 255, 255, 0.06));
+    --blk-secondary-strong: var(--pf-secondary-strong, rgba(255, 255, 255, 0.11));
+    --blk-highlight: var(--pf-highlight, rgba(255, 255, 255, 0.055));
+    --blk-border: var(--pf-border, rgba(255, 255, 255, 0.15));
+    --blk-ring: var(--pf-ring, rgba(229, 231, 235, 0.22));
     --blk-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
     --blk-danger: #f87171;
   }

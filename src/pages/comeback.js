@@ -88,9 +88,9 @@ export default function Comeback() {
       <Global styles={globalStyles} />
       <Head>
         {meta({
-          title: "We're making a comeback | Bublr",
+          title: "We're back | Bublr",
           description:
-            "Bublr isn't going anywhere. We're making a lot of changes and relaunching by December 10th.",
+            "Bublr isn't going anywhere. We made a lot of changes and relaunched on 29th November.",
           url: '/comeback',
         })}
         <link rel="canonical" href="https://bublr.life/comeback" />
@@ -172,13 +172,13 @@ export default function Comeback() {
                   line-height: 1.2;
                 `}
               >
-                We&apos;re making a comeback ✨
+                We&apos;re back ✨
               </h1>
 
               <Squiggle />
 
               <p css={css`color: var(--grey-3); margin-bottom: 32px;`}>
-                Relaunching by December 10th
+                Relaunched on 29th November
               </p>
 
               <hr css={ruleStyle} />
@@ -224,14 +224,18 @@ export default function Comeback() {
               <hr css={ruleStyle} />
 
               <p css={headingStyle}>
-                December 10th
+                29th November
               </p>
               <p css={bodyStyle}>
-                Mark the date. That&apos;s when it all goes live.
+                That&apos;s when it all went live: your very own home on the
+                internet, for anyone.
               </p>
               <p css={bodyStyle}>
-                Until then, Bublr works just like it always has. Write, publish,
-                share. That&apos;s it.
+                See everything that&apos;s new in the{' '}
+                <Link href="/changelog" passHref>
+                  <a css={linkStyle}>changelog</a>
+                </Link>
+                .
               </p>
 
               <hr css={ruleStyle} />

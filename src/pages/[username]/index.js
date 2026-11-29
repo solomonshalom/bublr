@@ -3,29 +3,40 @@ import Link from 'next/link'
 import Head from 'next/head'
 import { css, Global, keyframes } from '@emotion/react'
 import { safeJsonLd } from '../../lib/escape'
-import { toPublicUser } from '../../lib/public-user'
-import { toMillis } from '../../lib/timestamps'
-import { htmlToText } from 'html-to-text'
 import { useState, useEffect } from 'react'
 import { useTheme } from 'next-themes'
 
-import { useAuthState } from 'react-firebase-hooks/auth'
-import { auth, firestore } from '../../lib/firebase'
+import { useLazyAuth } from '../../lib/lazy-auth'
 import { getUserByName } from '../../lib/db'
-import { hasActiveAccess } from '../../lib/subscription'
+import { buildProfileProps } from '../../lib/profile-props'
 
 import meta from '../../components/meta'
-import { generateProfilePageSchema, generateOrganizationSchema, generateBreadcrumbSchema, generateNewsletterSchema } from '../../lib/seo-utils'
 import { SubscribeOrSign, GuestBookEntries } from '../../components/guestbook'
 import FollowButton from '../../components/follow-button'
 import { ProfileCanvas } from '../../components/profile-canvas'
-import GalleryBlock from '../../components/blocks/gallery-block'
-import MapBlock from '../../components/blocks/map/map-block'
-import MusicBlock from '../../components/blocks/music-block'
-import ShopGrid from '../../components/blocks/shop-grid'
+import dynamic from 'next/dynamic'
 import { BlockStyles } from '../../components/blocks/tokens'
 import { withBlockSections } from '../../lib/profile-sections'
+import { normalizeLayout, defaultCanvasItems } from '../../lib/profile-layout'
+import { getProfileTheme, themePalette, themeFontHref, paletteVars } from '../../lib/profile-themes'
+import { handFontHref } from '../../lib/hand-font'
+import { useStylesheet } from '../../lib/use-stylesheet'
+import { sizedImage } from '../../lib/image-url'
+import { setProfileCacheHeaders } from '../../lib/profile-posts'
+import ProfileTabs from '../../components/layouts/profile-tabs'
+import EmptyHome from '../../components/layouts/empty-home'
+import OwnerEditLink from '../../components/layouts/owner-edit-link'
 import { sanitizeFontFamily } from '../../lib/fonts'
+
+// Blocks and the bigger layouts load only on profiles that use them (they
+// still render on the server, so nothing pops in)
+const GalleryBlock = dynamic(() => import('../../components/blocks/gallery-block'))
+const MapBlock = dynamic(() => import('../../components/blocks/map/map-block'))
+const MusicBlock = dynamic(() => import('../../components/blocks/music-block'))
+const PodcastBlock = dynamic(() => import('../../components/blocks/podcast-block'))
+const ShopGrid = dynamic(() => import('../../components/blocks/shop-grid'))
+const ProfileSidebar = dynamic(() => import('../../components/layouts/profile-sidebar'))
+const FreeflowCanvas = dynamic(() => import('../../components/layouts/freeflow-canvas'))
 
 // Color palette for dots (same as berrysauce)
 const COLOR_PALETTE = ['#cf52f2', '#6BCB77', '#4D96FF', '#A66CFF', '#E23E57', '#ff3e00']
@@ -479,11 +490,6 @@ const WebsiteIcon = () => (
   </svg>
 )
 
-// Global styles - only applies Inter font import
-const globalStyles = css`
-  @import url('https://fonts.bunny.net/css?family=inter:400,500');
-`
-
 // Gradient animation for avatar frames
 const gradientRotate = keyframes`
   0% { background-position: 0% 50%; }
@@ -507,7 +513,7 @@ const AvatarWithFrame = ({ user, size = 48 }) => {
   if (frame.type === 'none' || !frame.type) {
     return (
       <img
-        src={user.photo}
+        src={sizedImage(user.photo, size * 3)}
         alt={`${user.displayName}'s profile picture`}
         width={size}
         height={size}
@@ -526,7 +532,7 @@ const AvatarWithFrame = ({ user, size = 48 }) => {
   if (frame.type === 'solid') {
     return (
       <img
-        src={user.photo}
+        src={sizedImage(user.photo, size * 3)}
         alt={`${user.displayName}'s profile picture`}
         width={size}
         height={size}
@@ -557,7 +563,7 @@ const AvatarWithFrame = ({ user, size = 48 }) => {
         `}
       >
         <img
-          src={user.photo}
+          src={sizedImage(user.photo, size * 3)}
           alt={`${user.displayName}'s profile picture`}
           width={size}
           height={size}
@@ -587,7 +593,7 @@ const AvatarWithFrame = ({ user, size = 48 }) => {
         `}
       >
         <img
-          src={user.photo}
+          src={sizedImage(user.photo, size * 3)}
           alt={`${user.displayName}'s profile picture`}
           width={size}
           height={size}
@@ -620,7 +626,7 @@ const AvatarWithFrame = ({ user, size = 48 }) => {
   // Fallback - no frame
   return (
     <img
-      src={user.photo}
+      src={sizedImage(user.photo, size * 3)}
       alt={`${user.displayName}'s profile picture`}
       width={size}
       height={size}
@@ -635,10 +641,13 @@ const AvatarWithFrame = ({ user, size = 48 }) => {
   )
 }
 
-export default function Profile({ user, organizationSchema, profilePageSchema, breadcrumbSchema, newsletterSchema, customFonts, guestbookEntries }) {
+// `embedded` and `renderCanvas` are for the dashboard's layout editor, which
+// shows the real profile and draws its own canvas around the parts.
+export default function Profile({ user, organizationSchema, profilePageSchema, breadcrumbSchema, newsletterSchema, customFonts, guestbookEntries, embedded = false, renderCanvas = null }) {
   const { theme, setTheme, resolvedTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
-  const [currentUser] = useAuthState(auth)
+  // Firebase loads only for browsers that have signed in before (follow state)
+  const { user: currentUser } = useLazyAuth({ onlyIfSignedInBefore: true })
   const [isFollowing, setIsFollowing] = useState(false)
   const currentYear = new Date().getFullYear()
 
@@ -653,6 +662,7 @@ export default function Profile({ user, organizationSchema, profilePageSchema, b
       if (!currentUser || currentUser.uid === user.id) return
 
       try {
+        const { firestore } = await import('../../lib/firebase')
         const userDoc = await firestore.collection('users').doc(currentUser.uid).get()
         if (userDoc.exists) {
           const following = userDoc.data().following || []
@@ -696,6 +706,7 @@ export default function Profile({ user, organizationSchema, profilePageSchema, b
   const hasMusic = (user.music?.tracks || []).length > 0 || user.musicLive === true
   const hasShop = (user.shopProducts || []).length > 0
   const hasMap = (user.map?.places || []).length > 0
+  const hasPodcast = (user.podcast?.episodes || []).some(e => e.publishedAt <= Date.now())
 
   // Theme-aware colors (matching app's --grey-1)
   const colors = {
@@ -711,22 +722,942 @@ export default function Profile({ user, organizationSchema, profilePageSchema, b
   // Green rail color for the experience timeline (Peerlist-style connectors)
   const experienceLineColor = isDark ? '#22c55e' : '#16a34a'
 
+
+  // Profile theme (lib/profile-themes.js). Themes with one look ignore the
+  // visitor's light/dark choice.
+  const profileTheme = getProfileTheme(user.profileTheme)
+  const palette = themePalette(profileTheme, isDark)
+  const singleScheme = Boolean(palette) && !profileTheme.dark
+  if (palette) {
+    colors.bg = palette.bg
+    colors.text = palette.text
+    colors.muted = `color-mix(in srgb, ${palette.text} 68%, transparent)`
+    colors.mutedLight = `color-mix(in srgb, ${palette.text} 36%, transparent)`
+    colors.border = palette.line
+    colors.hoverText = palette.heading
+    colors.hoverIcon = palette.heading
+  }
+  const themeFontLink = themeFontHref(profileTheme)
+
+  const layout = normalizeLayout(user.profileLayout)
+  const handFontLink = layout.mode === 'freeflow' && layout.canvas.notes.some(n => n.kind !== 'plain') ? handFontHref() : null
+  // Theme and note fonts load after the page shows (never blank while waiting
+  // for fonts.googleapis.com); the head preloads them
+  useStylesheet(themeFontLink)
+  useStylesheet(handFontLink)
+
+  const introNode = (
+    <>
+        {/* Avatar with optional frame */}
+        <AvatarWithFrame user={user} size={48} />
+
+        {/* Name */}
+        <h1
+          css={css`
+            font-size: 1.25rem;
+            font-weight: 500;
+            margin-top: 32px;
+            margin-bottom: 8px;
+            line-height: 1.2;
+          `}
+        >
+          {user.displayName}
+        </h1>
+
+        {/* Bio */}
+        <p css={css`color: ${colors.muted};`}>
+          {user.about}
+
+          {/* Social Links */}
+          {(hasSocialLinks || user.link) && (
+            <>
+              <br /><br />
+              <span
+                css={css`
+                  margin-top: -2px;
+
+                  a {
+                    text-decoration: none;
+                    margin-right: 10px;
+                    color: inherit;
+                    display: inline-block;
+                  }
+
+                  svg {
+                    fill: ${colors.mutedLight};
+                    color: ${colors.mutedLight};
+                    transition: 0.5s ease-in-out;
+                    font-size: 18px;
+                    vertical-align: middle;
+                  }
+
+                  a:hover svg {
+                    fill: ${colors.hoverIcon};
+                    color: ${colors.hoverIcon};
+                  }
+
+                  .social-lg {
+                    margin-bottom: -1px;
+                    font-size: 20px;
+                  }
+
+                  .social-xl {
+                    margin-bottom: -2px;
+                  }
+                `}
+              >
+                {user.socialLinks?.github && (
+                  <a href={`https://github.com/${user.socialLinks.github}`} target="_blank" rel="noreferrer" aria-label="GitHub">
+                    <GitHubIcon />
+                  </a>
+                )}
+                {user.socialLinks?.twitter && (
+                  <a href={`https://twitter.com/${user.socialLinks.twitter}`} target="_blank" rel="noreferrer" aria-label="Twitter/X">
+                    <TwitterIcon />
+                  </a>
+                )}
+                {user.socialLinks?.instagram && (
+                  <a href={`https://instagram.com/${user.socialLinks.instagram}`} target="_blank" rel="noreferrer" aria-label="Instagram">
+                    <InstagramIcon />
+                  </a>
+                )}
+                {user.socialLinks?.linkedin && (
+                  <a href={`https://linkedin.com/in/${user.socialLinks.linkedin}`} target="_blank" rel="noreferrer" aria-label="LinkedIn">
+                    <LinkedInIcon />
+                  </a>
+                )}
+                {user.socialLinks?.youtube && (
+                  <a href={`https://youtube.com/@${user.socialLinks.youtube}`} target="_blank" rel="noreferrer" aria-label="YouTube">
+                    <YouTubeIcon />
+                  </a>
+                )}
+                {user.socialLinks?.email && (
+                  <a href={`mailto:${user.socialLinks.email}`} aria-label="Email" css={css`svg { font-size: 20px; margin-bottom: -1px; }`}>
+                    <EmailIcon />
+                  </a>
+                )}
+                {user.link && (
+                  <a href={user.link.startsWith('http') ? user.link : `https://${user.link}`} target="_blank" rel="noreferrer nofollow ugc" aria-label="Website" css={css`svg { margin-bottom: -2px; }`}>
+                    <WebsiteIcon />
+                  </a>
+                )}
+              </span>
+            </>
+          )}
+        </p>
+
+        {/* Stats: Followers, Following, Subscribers - customizable */}
+        {(() => {
+          const statsOrder = user.statsOrder || ['followers', 'following', 'subscribers']
+          const statsVisibility = user.statsVisibility || { followers: false, following: false, subscribers: false }
+          const statsStyle = user.statsStyle || 'separator' // 'inline', 'stacked', 'separator'
+          const statsAlignment = user.statsAlignment || 'center' // 'left', 'center', 'right'
+          const visibleStats = statsOrder.filter(stat => statsVisibility[stat] !== false)
+
+          if (visibleStats.length === 0) return null
+
+          const getStatValue = (stat) => {
+            switch (stat) {
+              case 'followers': return user.followerCount || 0
+              case 'following': return user.followingCount || 0
+              case 'subscribers': return user.subscriberCount || 0
+              default: return 0
+            }
+          }
+
+          const alignmentStyle = statsAlignment === 'center'
+            ? 'justify-content: center;'
+            : statsAlignment === 'right'
+              ? 'justify-content: flex-end;'
+              : 'justify-content: flex-start;'
+
+          // Stacked style (number on top, label below)
+          if (statsStyle === 'stacked') {
+            return (
+              <div
+                css={css`
+                  display: flex;
+                  gap: 24px;
+                  margin-top: 20px;
+                  padding: 16px 0;
+                  border-top: 1px solid ${colors.border};
+                  border-bottom: 1px solid ${colors.border};
+                  ${alignmentStyle}
+                `}
+              >
+                {visibleStats.map((stat) => (
+                  <div
+                    key={stat}
+                    css={css`
+                      text-align: center;
+                      cursor: default;
+                    `}
+                  >
+                    <p
+                      css={css`
+                        font-size: 1.1rem;
+                        font-weight: 500;
+                        color: ${colors.text};
+                        margin: 0;
+                      `}
+                    >
+                      {getStatValue(stat)}
+                    </p>
+                    <p
+                      css={css`
+                        font-size: 12px;
+                        color: ${colors.muted};
+                        margin: 0;
+                      `}
+                    >
+                      {stat}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )
+          }
+
+          // Separator style (with // between stats)
+          if (statsStyle === 'separator') {
+            return (
+              <div
+                css={css`
+                  display: flex;
+                  align-items: center;
+                  gap: 12px;
+                  margin-top: 20px;
+                  padding: 16px 0;
+                  border-top: 1px solid ${colors.border};
+                  border-bottom: 1px solid ${colors.border};
+                  ${alignmentStyle}
+                `}
+              >
+                {visibleStats.map((stat, index) => (
+                  <div key={stat} css={css`display: flex; align-items: center;`}>
+                    <div css={css`cursor: default;`}>
+                      <span
+                        css={css`
+                          font-size: 1.1rem;
+                          font-weight: 500;
+                          color: ${colors.text};
+                        `}
+                      >
+                        {getStatValue(stat)}
+                      </span>
+                      <span
+                        css={css`
+                          font-size: 12px;
+                          color: ${colors.muted};
+                          margin-left: 6px;
+                        `}
+                      >
+                        {stat}
+                      </span>
+                    </div>
+                    {index < visibleStats.length - 1 && (
+                      <span
+                        css={css`
+                          color: ${colors.mutedLight};
+                          margin-left: 12px;
+                          font-size: 12px;
+                        `}
+                      >
+                        //
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )
+          }
+
+          // Inline style (default - number followed by label)
+          return (
+            <div
+              css={css`
+                display: flex;
+                gap: 24px;
+                margin-top: 20px;
+                padding: 16px 0;
+                border-top: 1px solid ${colors.border};
+                border-bottom: 1px solid ${colors.border};
+                ${alignmentStyle}
+              `}
+            >
+              {visibleStats.map((stat) => (
+                <div
+                  key={stat}
+                  css={css`
+                    cursor: default;
+                  `}
+                >
+                  <span
+                    css={css`
+                      font-size: 1.1rem;
+                      font-weight: 500;
+                      color: ${colors.text};
+                    `}
+                  >
+                    {getStatValue(stat)}
+                  </span>
+                  <span
+                    css={css`
+                      font-size: 12px;
+                      color: ${colors.muted};
+                      margin-left: 6px;
+                    `}
+                  >
+                    {stat}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )
+        })()}
+
+        {/* Follow Button and Newsletter Subscription - customizable */}
+        {(() => {
+          const buttonsOrder = user.buttonsOrder || ['follow', 'newsletter']
+          const buttonsVisibility = user.buttonsVisibility || { follow: false, newsletter: true }
+          const visibleButtons = buttonsOrder.filter(btn => buttonsVisibility[btn] !== false)
+
+          if (visibleButtons.length === 0) return null
+
+          return (
+            <div css={css`margin-top: 16px; display: flex; flex-direction: column; gap: 10px;`}>
+              {visibleButtons.map((btn) => {
+                if (btn === 'follow') {
+                  return mounted ? (
+                    <FollowButton
+                      key="follow"
+                      targetUserId={user.id}
+                      targetUsername={user.name}
+                      targetDisplayName={user.displayName}
+                      currentUserId={currentUser?.uid}
+                      initialIsFollowing={isFollowing}
+                      colors={colors}
+                    />
+                  ) : null
+                }
+                if (btn === 'newsletter') {
+                  // Check button style preference
+                  const guestbookEnabled = user.guestbookVisibility !== false
+                  const isSeparateStyle = user.guestbookButtonStyle === 'separate'
+
+                  if (isSeparateStyle) {
+                    // Separate buttons for newsletter and guestbook
+                    return (
+                      <div key="newsletter" css={css`display: flex; flex-direction: column; gap: 8px; width: 100%;`}>
+                        <SubscribeOrSign
+                          authorUsername={user.name}
+                          authorDisplayName={user.displayName}
+                          colors={colors}
+                          enableNewsletter={true}
+                          enableGuestbook={false}
+                          newsletterButtonText={user.newsletterButtonText || ''}
+                          guestbookButtonText={user.guestbookButtonText || ''}
+                        />
+                        {guestbookEnabled && (
+                          <SubscribeOrSign
+                            authorUsername={user.name}
+                            authorDisplayName={user.displayName}
+                            colors={colors}
+                            enableNewsletter={false}
+                            enableGuestbook={true}
+                            newsletterButtonText={user.newsletterButtonText || ''}
+                            guestbookButtonText={user.guestbookButtonText || ''}
+                          />
+                        )}
+                      </div>
+                    )
+                  }
+
+                  // Combined button (default)
+                  return (
+                    <SubscribeOrSign
+                      key="newsletter"
+                      authorUsername={user.name}
+                      authorDisplayName={user.displayName}
+                      colors={colors}
+                      enableNewsletter={true}
+                      enableGuestbook={guestbookEnabled}
+                      newsletterButtonText={user.newsletterButtonText || ''}
+                      guestbookButtonText={user.guestbookButtonText || ''}
+                    />
+                  )
+                }
+                return null
+              })}
+            </div>
+          )
+        })()}
+    </>
+  )
+
+  // One section of the profile, or null when it has nothing to show.
+  // `divider: false` drops the rule above it (tabs, cards on a canvas).
+  const renderSection = (sectionType, { divider: showDivider = true } = {}) => {
+    const divider = (name, force = false) =>
+      showDivider || force ? (
+        user.dividersVisibility?.[name] !== false ? (
+          <hr css={css`opacity: 0.15; margin-top: 20px; margin-bottom: 32px; border-color: ${colors.text};`} />
+        ) : (
+          <div data-spacer css={css`margin-top: 32px;`} />
+        )
+      ) : null
+
+    // Skills/Tags Section
+    if (sectionType === 'skills' && hasSkills) {
+      return (
+        <div key="skills">
+          {divider('skills')}
+          <p css={css`font-weight: 500; margin-bottom: 8px;`}>
+            {user.skillsSectionTitle || 'What I work with'}
+          </p>
+          <div css={css`max-width: 100%; line-height: 30px; word-wrap: break-word; word-break: break-word; margin-top: 16px;`}>
+            {user.skills.map((skill, index) => (
+              <span
+                key={index}
+                css={css`
+                  cursor: default;
+                  transition: 0.5s ease-in-out;
+                  font-size: 14px;
+                  color: ${colors.muted};
+                  border-radius: 4px;
+                  padding: 2px 8px;
+                  margin-bottom: 10px;
+                  margin-right: 8px;
+                  border: 1px solid ${colors.border};
+                  display: inline-block;
+
+                  &:hover {
+                    color: ${colors.hoverText};
+                  }
+                `}
+              >
+                <ColorDot color={getSkillColor(index)} />
+                {skill}
+              </span>
+            ))}
+          </div>
+        </div>
+      )
+    }
+
+    // Work Experience Section
+    if (sectionType === 'work' && hasWork) {
+      return (
+        <div key="work">
+          {divider('work')}
+          <ExperienceList
+            sectionTitle={user.workSectionTitle || 'Work'}
+            entries={user.workExperience}
+            colors={colors}
+            style={user.workStyle || 'timeline'}
+            lineColor={experienceLineColor}
+            dotColor={COLOR_PALETTE[2]}
+            headingFont={sanitizeFontFamily(user.fontSettings?.headingFont, 'Inter')}
+            bodyFont={sanitizeFontFamily(user.fontSettings?.bodyFont, 'Inter')}
+          />
+        </div>
+      )
+    }
+
+    // Education Section
+    if (sectionType === 'education' && hasEducation) {
+      return (
+        <div key="education">
+          {divider('education')}
+          <ExperienceList
+            sectionTitle={user.educationSectionTitle || 'Education'}
+            entries={user.education}
+            colors={colors}
+            style={user.educationStyle || 'timeline'}
+            lineColor={experienceLineColor}
+            dotColor={COLOR_PALETTE[1]}
+            headingFont={sanitizeFontFamily(user.fontSettings?.headingFont, 'Inter')}
+            bodyFont={sanitizeFontFamily(user.fontSettings?.bodyFont, 'Inter')}
+          />
+        </div>
+      )
+    }
+
+    // Writing Section
+    if (sectionType === 'writing' && user.posts.length > 0) {
+      return (
+        <div key="writing">
+          {divider('writing')}
+          <p css={css`font-weight: 500; margin-bottom: 8px;`}>
+            Writing
+          </p>
+          <div css={css`display: flex; flex-direction: column; gap: 20px; margin-top: 16px;`}>
+            {user.posts.map((post) => (
+              <Link key={post.id} href={user.isCustomDomain ? `/${post.slug}` : `/${user.name}/${post.slug}`}>
+                <a
+                  css={css`
+                    cursor: pointer;
+                    text-decoration: none;
+                    display: block;
+                    transition: 0.3s ease-in-out;
+
+                    &:hover {
+                      opacity: 0.7;
+                    }
+                  `}
+                >
+                  {/* Title with dot */}
+                  <p css={css`
+                    font-weight: 500;
+                    color: ${colors.text};
+                    margin-bottom: 4px;
+                    font-size: 14px;
+                    font-family: '${sanitizeFontFamily(user.fontSettings?.headingFont, 'Inter')}', -apple-system, BlinkMacSystemFont, sans-serif;
+                  `}>
+                    <ColorDot color={getPostColor(post)} />
+                    {post.title || 'Untitled'}
+                  </p>
+                  {/* Excerpt and date */}
+                  <p css={css`
+                    font-size: 13px;
+                    color: ${colors.muted};
+                    line-height: 1.5;
+                    font-family: '${sanitizeFontFamily(user.fontSettings?.bodyFont, 'Inter')}', Georgia, serif;
+                  `}>
+                    {post.preview}
+                    {' '}
+                    <span css={css`opacity: 0.7;`}>
+                      // {formatShortDate(post.lastEdited)}
+                    </span>
+                  </p>
+                </a>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )
+    }
+
+    // Gallery, Music, Shop and Map blocks (components/blocks)
+    if (
+      (sectionType === 'gallery' && hasGallery) ||
+      (sectionType === 'music' && hasMusic) ||
+              (sectionType === 'podcast' && hasPodcast) ||
+      (sectionType === 'shop' && hasShop) ||
+      (sectionType === 'map' && hasMap)
+    ) {
+      const titles = {
+        gallery: user.gallerySectionTitle || 'Gallery',
+        music: user.musicSectionTitle || 'Music',
+              podcast: user.podcastSectionTitle || 'Podcast',
+        shop: user.shopSectionTitle || 'Shop',
+        map: user.mapSectionTitle || 'Map',
+      }
+      return (
+        <div key={sectionType} id={sectionType}>
+          {divider(sectionType)}
+          <p css={css`font-weight: 500; margin-bottom: 8px;`}>
+            {titles[sectionType]}
+          </p>
+          {sectionType === 'gallery' && <GalleryBlock gallery={user.gallery} />}
+          {sectionType === 'music' && <MusicBlock music={user.music} username={user.name} />}
+          {sectionType === 'podcast' && (
+            <PodcastBlock podcast={user.podcast} username={user.name} displayName={user.displayName} onCustomDomain={user.isCustomDomain === true} />
+          )}
+          {sectionType === 'shop' && (
+            <ShopGrid products={user.shopProducts} username={user.name} onCustomDomain={user.isCustomDomain === true} />
+          )}
+          {sectionType === 'map' && <MapBlock map={user.map} />}
+        </div>
+      )
+    }
+
+    // Guest Book Section - render if visibility is enabled (allow client-side fetch if SSR returns empty)
+    if (sectionType === 'guestbook' && user.guestbookVisibility !== false) {
+      return (
+        <div key="guestbook">
+          {divider('guestbook')}
+          <GuestBookEntries
+            authorUsername={user.name}
+            initialEntries={guestbookEntries || []}
+            colors={colors}
+            sectionTitle={user.guestbookSectionTitle || 'Guest Book'}
+          />
+        </div>
+      )
+    }
+
+    // Custom Sections
+    if (sectionType === 'custom' && hasCustomSections) {
+      // Width mapping for blank sections
+      const getWidthStyle = (width) => {
+        switch (width) {
+          case 'small': return '25%'
+          case 'medium': return '50%'
+          case 'large': return '75%'
+          case 'full': return '100%'
+          default: return '50%'
+        }
+      }
+
+      return (
+        <div key="custom">
+          {user.customSections.map((section, index) => (
+            <div key={index}>
+              {(showDivider || index > 0) && divider('custom', true)}
+              {section.type === 'blank' ? (
+                <div
+                  css={css`
+                    width: ${getWidthStyle(section.width)};
+                    min-height: 100px;
+                  `}
+                  data-blank-section="true"
+                  data-section-index={index}
+                />
+              ) : (
+                <>
+                  <p css={css`font-weight: 500; margin-bottom: 8px;`}>
+                    {section.title}
+                  </p>
+                  <p css={css`color: ${colors.muted}; a { color: inherit; }; margin-top: 16px;`}>
+                    {section.content}
+                  </p>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      )
+    }
+
+    return null
+  }
+
+  // Footer - exactly like berrysauce
+  const footerNode = (
+    <div css={css`font-size: 12px; margin-top: 64px;`}>
+      <p css={css`color: ${colors.muted}; a { color: inherit; }`}>
+        {/* The words on this page are the writer's, not Bublr's */}
+        Copyright &copy; {currentYear} {user.displayName || user.name}<br />
+        {/* Show custom footer text, "Made with Bublr" default, or nothing if empty string */}
+        {user.customBranding?.footerText ? (
+          <>
+            <span>{user.customBranding.footerText}</span>
+            &nbsp;&middot;&nbsp;
+          </>
+        ) : user.customBranding?.footerText === '' ? (
+          // Empty string = hide branding entirely
+          null
+        ) : (
+          // No customBranding set = show default
+          <>
+            <a href="https://bublr.life" target="_blank" rel="noreferrer">Made with Bublr</a>
+            &nbsp;&middot;&nbsp;
+          </>
+        )}
+        <a href="https://bublr.life/terms" target="_blank" rel="noreferrer">Terms</a>
+        &nbsp;&middot;&nbsp;
+        <a href="https://bublr.life/privacy" target="_blank" rel="noreferrer">Privacy</a>
+      </p>
+      {/* Theme toggle button - like berrysauce's High Contrast button */}
+      {mounted && !singleScheme && (
+        <button
+          onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+          css={css`
+            font-size: 14px;
+            font-family: Inter, sans-serif;
+            color: ${colors.muted};
+            border-radius: 4px;
+            padding: 2px 8px;
+            margin-top: -36px;
+            border: 1px solid ${colors.border};
+            background-color: transparent;
+            float: right;
+            cursor: pointer;
+            transition: all 0.3s ease;
+
+            &:hover {
+              color: ${colors.text};
+              border-color: ${colors.text};
+            }
+          `}
+        >
+          {resolvedTheme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+        </button>
+      )}
+    </div>
+  )
+
+  // Sections with something to show, for the tabs/sidebar/canvas layouts
+  const sectionLabels = {
+    skills: user.skillsSectionTitle || 'Skills',
+    work: user.workSectionTitle || 'Work',
+    education: user.educationSectionTitle || 'Education',
+    writing: 'Writing',
+    gallery: user.gallerySectionTitle || 'Gallery',
+    music: user.musicSectionTitle || 'Music',
+    podcast: user.podcastSectionTitle || 'Podcast',
+    shop: user.shopSectionTitle || 'Shop',
+    map: user.mapSectionTitle || 'Map',
+    guestbook: user.guestbookSectionTitle || 'Guest Book',
+    custom: (user.customSections || []).find(s => s.type !== 'blank' && s.title)?.title || 'More',
+  }
+  // (An empty guest book gets no tab or card; it still shows in One page,
+  // where it hides itself until someone signs.)
+  const sectionList = (options) =>
+    sectionRenderOrder
+      .map(id => ({ id, label: sectionLabels[id] || id, node: renderSection(id, options) }))
+      .filter(section => section.node)
+      .filter(section => section.id !== 'guestbook' || (guestbookEntries || []).length > 0)
+
+  const banner = (
+    <>
+      {/* Profile Banner */}
+      {user.banner && (
+        <div
+          css={css`
+            width: 100%;
+            max-width: ${(user.bannerStyle || 'rounded') === 'full' ? 'none' : '550px'};
+            margin: 0 auto;
+            padding: ${(user.bannerStyle || 'rounded') === 'full' ? '0' : '0 0.75rem'};
+
+            @media (min-width: 992px) {
+              padding: 0;
+            }
+          `}
+        >
+          <div
+            css={css`
+              width: 100%;
+              height: ${(user.bannerStyle || 'rounded') === 'full' ? '180px' : '150px'};
+              border-radius: ${(user.bannerStyle || 'rounded') === 'full' ? '0' : '12px'};
+              overflow: hidden;
+              position: relative;
+              margin-top: ${(user.bannerStyle || 'rounded') === 'full' ? '0' : '1.5rem'};
+
+              @media (min-width: 992px) {
+                height: ${(user.bannerStyle || 'rounded') === 'full' ? '240px' : '200px'};
+                margin-top: ${(user.bannerStyle || 'rounded') === 'full' ? '0' : '3rem'};
+              }
+            `}
+          >
+            <img
+              src={sizedImage(user.banner, 1800)}
+              alt={`${user.displayName}'s banner`}
+              css={css`
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                object-position: center ${user.bannerPosition || 'center'};
+              `}
+            />
+            {/* Dark overlay for better contrast */}
+            {(user.bannerOverlay === 'dark' || user.bannerOverlay === 'darker') && (
+              <div
+                css={css`
+                  position: absolute;
+                  top: 0;
+                  left: 0;
+                  right: 0;
+                  bottom: 0;
+                  background: rgba(0, 0, 0, ${user.bannerOverlay === 'darker' ? '0.35' : '0.15'});
+                  pointer-events: none;
+                `}
+              />
+            )}
+            {/* Gradient overlay at bottom for smooth transition */}
+            {(user.bannerFade || 'subtle') !== 'none' && (
+              <div
+                css={css`
+                  position: absolute;
+                  bottom: 0;
+                  left: 0;
+                  right: 0;
+                  height: ${
+                    (user.bannerFade || 'subtle') === 'subtle' ? '60px' :
+                    (user.bannerFade || 'subtle') === 'medium' ? '100px' : '150px'
+                  };
+                  background: linear-gradient(to top, ${colors.bg}, transparent);
+                  pointer-events: none;
+                `}
+              />
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  )
+
+  // A brand-new home with nothing in it yet reads best as one page, with next
+  // steps for its owner (the guest book counts once someone has signed it)
+  const canvasHasOwnThings = layout.mode === 'freeflow' && (layout.canvas.notes.length || layout.canvas.strokes.length || layout.canvas.stickers.length)
+  const isEmptyHome = !renderCanvas && sectionList().length === 0 && !canvasHasOwnThings
+  const mode = isEmptyHome ? 'linear' : layout.mode
+
+  let body
+  if (mode === 'sidebar') {
+    const sections = sectionList({ divider: !layout.sidebarTabs })
+    body = (
+      <ProfileSidebar intro={introNode} footer={footerNode} sections={sections} tabs={layout.sidebarTabs} />
+    )
+  } else if (mode === 'freeflow') {
+    const sections = sectionList({ divider: false })
+    const parts = { intro: introNode }
+    sections.forEach(section => {
+      parts[section.id] = section
+    })
+    const canvas = layout.canvas.items.length
+      ? layout.canvas
+      : { ...layout.canvas, items: defaultCanvasItems(sections.map(s => s.id)) }
+    body = renderCanvas
+      ? renderCanvas({ canvas, parts, sections })
+      : <FreeflowCanvas canvas={canvas} parts={parts} footer={footerNode} />
+  } else {
+    body = (
+      <section
+        css={css`
+          padding-top: ${user.banner ? '0.5rem' : '1.5rem'};
+          padding-bottom: 1.5rem;
+
+          @media (min-width: 992px) {
+            padding: ${user.banner ? '0.5rem 3rem 3rem 3rem' : '3rem'};
+          }
+
+          @media (min-width: 1200px) {
+            padding-top: ${user.banner ? '0.5rem' : '3rem'};
+            padding-bottom: 3rem;
+          }
+        `}
+      >
+        {/* Container */}
+        <div
+          css={css`
+            max-width: 550px;
+            width: 100%;
+            padding-right: 0.75rem;
+            padding-left: 0.75rem;
+            margin-right: auto;
+            margin-left: auto;
+          `}
+        >
+          {/* Content box */}
+          <div
+            css={css`
+              padding: 1.5rem;
+
+              @media (min-width: 992px) {
+                padding: 3rem;
+              }
+            `}
+          >
+            {introNode}
+            {isEmptyHome ? (
+              // Nothing to show yet: one divider and a word, not empty sections
+              <EmptyHome isOwner={Boolean(currentUser && currentUser.uid === user.id)} dividerColor={colors.text} />
+            ) : mode === 'tabs' ? (
+              <ProfileTabs tabs={sectionList({ divider: false })} idPrefix="profile" />
+            ) : (
+              sectionRenderOrder.map(sectionType => renderSection(sectionType))
+            )}
+            {footerNode}
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  const main = (
+  <div
+    data-profile-layout={mode}
+    css={css`
+      margin: 0;
+      font-family: ${profileTheme.bodyFont ? `'${profileTheme.bodyFont}', ` : ''}Inter, sans-serif;
+      font-size: 14px;
+      font-weight: 400;
+      line-height: 1.5;
+      color: ${colors.text};
+      text-align: left;
+      background-color: var(--grey-1);
+      min-height: 100vh;
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.3s ease, color 0.3s ease;
+      ${palette ? paletteVars(palette) : ''}
+      --profile-bg: ${palette ? palette.bg : 'var(--grey-1)'};
+      --profile-text: ${colors.text};
+      --profile-muted: ${colors.muted};
+      --profile-border: ${colors.border};
+      --profile-soft: ${palette ? `color-mix(in srgb, ${palette.text} 5%, transparent)` : isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)'};
+      --profile-ring: ${palette ? palette.accent : 'var(--accent-border)'};
+      --profile-dots: ${palette ? `color-mix(in srgb, ${palette.text} 16%, transparent)` : isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.1)'};
+
+      *, ::after, ::before {
+        box-sizing: border-box;
+      }
+
+      a {
+        color: inherit;
+        cursor: pointer;
+      }
+
+      p {
+        display: block;
+        margin-top: 0px;
+        margin-bottom: 0px;
+        text-align: left;
+      }
+      ${profileTheme.headingFont ? `
+      h1 {
+        font-family: '${profileTheme.headingFont}', Inter, sans-serif;
+        ${profileTheme.headingUpper ? 'text-transform: uppercase; letter-spacing: 0.02em; font-weight: 700;' : 'font-weight: 600;'}
+      }` : ''}
+      ${palette ? `h1 { color: ${palette.heading}; }` : ''}
+      ${profileTheme.band ? `border-top: 6px solid ${profileTheme.band};` : ''}
+    `}
+  >
+    {renderCanvas ? null : banner}
+
+    {body}
+  </div>
+  )
+
+  if (embedded) {
+    return (
+      <>
+        {(hasGallery || hasMusic || hasPodcast || hasShop || hasMap) && <BlockStyles />}
+        {main}
+      </>
+    )
+  }
+
+  // The writer's own domain when it's live (set by buildProfileProps); bublr.life otherwise
+  const homeUrl = user.site?.origin || `https://bublr.life/${user.name}`
+
   return (
     <>
-      <Global styles={globalStyles} />
-      {(hasGallery || hasMusic || hasShop || hasMap) && <BlockStyles />}
+      {palette ? (
+        <Global styles={css`
+          html, body {
+            background: ${palette.bg};
+          }
+        `} />
+      ) : null}
+      {(hasGallery || hasMusic || hasPodcast || hasShop || hasMap) && <BlockStyles />}
       <Head>
         {meta({
-          title: `${user.displayName} (@${user.name}) | Bublr`,
+          title: user.isCustomDomain ? user.displayName : `${user.displayName} (@${user.name}) | Bublr`,
           description: user.about || `Check out ${user.displayName}'s writing on Bublr, an open-source community for writers.`,
-          url: `/${user.name}`,
+          url: homeUrl,
           image: user.photo,
           keywords: `${user.displayName}, ${user.name}, writer, author, blog, writing`
         })}
-        <link rel="canonical" href={`https://bublr.life/${user.name}`} />
+        <link rel="canonical" href={homeUrl} />
 
         {/* RSS Feed autodiscovery for this author */}
-        <link rel="alternate" type="application/rss+xml" title={`${user.displayName}'s RSS Feed`} href={`https://bublr.life/${user.name}/feed.xml`} />
+        <link rel="alternate" type="application/rss+xml" title={`${user.displayName}'s RSS Feed`} href={`${homeUrl}/feed.xml`} />
+        {hasPodcast ? (
+          <link rel="alternate" type="application/rss+xml" title={`${user.podcast?.title || user.displayName + "'s podcast"} (podcast)`} href={`${homeUrl}/podcast.xml`} />
+        ) : null}
 
         {/* Load custom Google Fonts if needed */}
         {customFonts && customFonts.length > 0 && (
@@ -741,6 +1672,8 @@ export default function Profile({ user, organizationSchema, profilePageSchema, b
             />
           </>
         )}
+        {themeFontLink ? <link rel="preload" as="style" href={themeFontLink} /> : null}
+        {handFontLink ? <link rel="preload" as="style" href={handFontLink} /> : null}
       </Head>
 
       {/* Main body - isolated styles that don't affect other pages */}
@@ -749,815 +1682,8 @@ export default function Profile({ user, organizationSchema, profilePageSchema, b
         profileOwnerId={user.id}
         initialDecorations={user.profileDecorations?.items || []}
       >
-      <div
-        css={css`
-          margin: 0;
-          font-family: Inter, sans-serif;
-          font-size: 14px;
-          font-weight: 400;
-          line-height: 1.5;
-          color: ${colors.text};
-          text-align: left;
-          background-color: var(--grey-1);
-          min-height: 100vh;
-          -webkit-text-size-adjust: 100%;
-          -webkit-tap-highlight-color: transparent;
-          transition: background-color 0.3s ease, color 0.3s ease;
-
-          *, ::after, ::before {
-            box-sizing: border-box;
-          }
-
-          a {
-            color: inherit;
-            cursor: pointer;
-          }
-
-          p {
-            display: block;
-            margin-top: 0px;
-            margin-bottom: 0px;
-            text-align: left;
-          }
-        `}
-      >
-        {/* Profile Banner */}
-        {user.banner && (
-          <div
-            css={css`
-              width: 100%;
-              max-width: ${(user.bannerStyle || 'rounded') === 'full' ? 'none' : '550px'};
-              margin: 0 auto;
-              padding: ${(user.bannerStyle || 'rounded') === 'full' ? '0' : '0 0.75rem'};
-
-              @media (min-width: 992px) {
-                padding: 0;
-              }
-            `}
-          >
-            <div
-              css={css`
-                width: 100%;
-                height: ${(user.bannerStyle || 'rounded') === 'full' ? '180px' : '150px'};
-                border-radius: ${(user.bannerStyle || 'rounded') === 'full' ? '0' : '12px'};
-                overflow: hidden;
-                position: relative;
-                margin-top: ${(user.bannerStyle || 'rounded') === 'full' ? '0' : '1.5rem'};
-
-                @media (min-width: 992px) {
-                  height: ${(user.bannerStyle || 'rounded') === 'full' ? '240px' : '200px'};
-                  margin-top: ${(user.bannerStyle || 'rounded') === 'full' ? '0' : '3rem'};
-                }
-              `}
-            >
-              <img
-                src={user.banner}
-                alt={`${user.displayName}'s banner`}
-                css={css`
-                  width: 100%;
-                  height: 100%;
-                  object-fit: cover;
-                  object-position: center ${user.bannerPosition || 'center'};
-                `}
-              />
-              {/* Dark overlay for better contrast */}
-              {(user.bannerOverlay === 'dark' || user.bannerOverlay === 'darker') && (
-                <div
-                  css={css`
-                    position: absolute;
-                    top: 0;
-                    left: 0;
-                    right: 0;
-                    bottom: 0;
-                    background: rgba(0, 0, 0, ${user.bannerOverlay === 'darker' ? '0.35' : '0.15'});
-                    pointer-events: none;
-                  `}
-                />
-              )}
-              {/* Gradient overlay at bottom for smooth transition */}
-              {(user.bannerFade || 'subtle') !== 'none' && (
-                <div
-                  css={css`
-                    position: absolute;
-                    bottom: 0;
-                    left: 0;
-                    right: 0;
-                    height: ${
-                      (user.bannerFade || 'subtle') === 'subtle' ? '60px' :
-                      (user.bannerFade || 'subtle') === 'medium' ? '100px' : '150px'
-                    };
-                    background: linear-gradient(to top, ${colors.bg}, transparent);
-                    pointer-events: none;
-                  `}
-                />
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Section */}
-        <section
-          css={css`
-            padding-top: ${user.banner ? '0.5rem' : '1.5rem'};
-            padding-bottom: 1.5rem;
-
-            @media (min-width: 992px) {
-              padding: ${user.banner ? '0.5rem 3rem 3rem 3rem' : '3rem'};
-            }
-
-            @media (min-width: 1200px) {
-              padding-top: ${user.banner ? '0.5rem' : '3rem'};
-              padding-bottom: 3rem;
-            }
-          `}
-        >
-          {/* Container */}
-          <div
-            css={css`
-              max-width: 550px;
-              width: 100%;
-              padding-right: 0.75rem;
-              padding-left: 0.75rem;
-              margin-right: auto;
-              margin-left: auto;
-            `}
-          >
-            {/* Content box */}
-            <div
-              css={css`
-                padding: 1.5rem;
-
-                @media (min-width: 992px) {
-                  padding: 3rem;
-                }
-              `}
-            >
-              {/* Avatar with optional frame */}
-              <AvatarWithFrame user={user} size={48} />
-
-              {/* Name */}
-              <h1
-                css={css`
-                  font-size: 1.25rem;
-                  font-weight: 500;
-                  margin-top: 32px;
-                  margin-bottom: 8px;
-                  line-height: 1.2;
-                `}
-              >
-                {user.displayName}
-              </h1>
-
-              {/* Bio */}
-              <p css={css`color: ${colors.muted};`}>
-                {user.about}
-
-                {/* Social Links */}
-                {(hasSocialLinks || user.link) && (
-                  <>
-                    <br /><br />
-                    <span
-                      css={css`
-                        margin-top: -2px;
-
-                        a {
-                          text-decoration: none;
-                          margin-right: 10px;
-                          color: inherit;
-                          display: inline-block;
-                        }
-
-                        svg {
-                          fill: ${colors.mutedLight};
-                          color: ${colors.mutedLight};
-                          transition: 0.5s ease-in-out;
-                          font-size: 18px;
-                          vertical-align: middle;
-                        }
-
-                        a:hover svg {
-                          fill: ${colors.hoverIcon};
-                          color: ${colors.hoverIcon};
-                        }
-
-                        .social-lg {
-                          margin-bottom: -1px;
-                          font-size: 20px;
-                        }
-
-                        .social-xl {
-                          margin-bottom: -2px;
-                        }
-                      `}
-                    >
-                      {user.socialLinks?.github && (
-                        <a href={`https://github.com/${user.socialLinks.github}`} target="_blank" rel="noreferrer" aria-label="GitHub">
-                          <GitHubIcon />
-                        </a>
-                      )}
-                      {user.socialLinks?.twitter && (
-                        <a href={`https://twitter.com/${user.socialLinks.twitter}`} target="_blank" rel="noreferrer" aria-label="Twitter/X">
-                          <TwitterIcon />
-                        </a>
-                      )}
-                      {user.socialLinks?.instagram && (
-                        <a href={`https://instagram.com/${user.socialLinks.instagram}`} target="_blank" rel="noreferrer" aria-label="Instagram">
-                          <InstagramIcon />
-                        </a>
-                      )}
-                      {user.socialLinks?.linkedin && (
-                        <a href={`https://linkedin.com/in/${user.socialLinks.linkedin}`} target="_blank" rel="noreferrer" aria-label="LinkedIn">
-                          <LinkedInIcon />
-                        </a>
-                      )}
-                      {user.socialLinks?.youtube && (
-                        <a href={`https://youtube.com/@${user.socialLinks.youtube}`} target="_blank" rel="noreferrer" aria-label="YouTube">
-                          <YouTubeIcon />
-                        </a>
-                      )}
-                      {user.socialLinks?.email && (
-                        <a href={`mailto:${user.socialLinks.email}`} aria-label="Email" css={css`svg { font-size: 20px; margin-bottom: -1px; }`}>
-                          <EmailIcon />
-                        </a>
-                      )}
-                      {user.link && (
-                        <a href={user.link.startsWith('http') ? user.link : `https://${user.link}`} target="_blank" rel="noreferrer nofollow ugc" aria-label="Website" css={css`svg { margin-bottom: -2px; }`}>
-                          <WebsiteIcon />
-                        </a>
-                      )}
-                    </span>
-                  </>
-                )}
-              </p>
-
-              {/* Stats: Followers, Following, Subscribers - customizable */}
-              {(() => {
-                const statsOrder = user.statsOrder || ['followers', 'following', 'subscribers']
-                const statsVisibility = user.statsVisibility || { followers: false, following: false, subscribers: false }
-                const statsStyle = user.statsStyle || 'separator' // 'inline', 'stacked', 'separator'
-                const statsAlignment = user.statsAlignment || 'center' // 'left', 'center', 'right'
-                const visibleStats = statsOrder.filter(stat => statsVisibility[stat] !== false)
-
-                if (visibleStats.length === 0) return null
-
-                const getStatValue = (stat) => {
-                  switch (stat) {
-                    case 'followers': return user.followerCount || 0
-                    case 'following': return user.followingCount || 0
-                    case 'subscribers': return user.subscriberCount || 0
-                    default: return 0
-                  }
-                }
-
-                const alignmentStyle = statsAlignment === 'center'
-                  ? 'justify-content: center;'
-                  : statsAlignment === 'right'
-                    ? 'justify-content: flex-end;'
-                    : 'justify-content: flex-start;'
-
-                // Stacked style (number on top, label below)
-                if (statsStyle === 'stacked') {
-                  return (
-                    <div
-                      css={css`
-                        display: flex;
-                        gap: 24px;
-                        margin-top: 20px;
-                        padding: 16px 0;
-                        border-top: 1px solid ${colors.border};
-                        border-bottom: 1px solid ${colors.border};
-                        ${alignmentStyle}
-                      `}
-                    >
-                      {visibleStats.map((stat) => (
-                        <div
-                          key={stat}
-                          css={css`
-                            text-align: center;
-                            cursor: default;
-                          `}
-                        >
-                          <p
-                            css={css`
-                              font-size: 1.1rem;
-                              font-weight: 500;
-                              color: ${colors.text};
-                              margin: 0;
-                            `}
-                          >
-                            {getStatValue(stat)}
-                          </p>
-                          <p
-                            css={css`
-                              font-size: 12px;
-                              color: ${colors.muted};
-                              margin: 0;
-                            `}
-                          >
-                            {stat}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )
-                }
-
-                // Separator style (with // between stats)
-                if (statsStyle === 'separator') {
-                  return (
-                    <div
-                      css={css`
-                        display: flex;
-                        align-items: center;
-                        gap: 12px;
-                        margin-top: 20px;
-                        padding: 16px 0;
-                        border-top: 1px solid ${colors.border};
-                        border-bottom: 1px solid ${colors.border};
-                        ${alignmentStyle}
-                      `}
-                    >
-                      {visibleStats.map((stat, index) => (
-                        <div key={stat} css={css`display: flex; align-items: center;`}>
-                          <div css={css`cursor: default;`}>
-                            <span
-                              css={css`
-                                font-size: 1.1rem;
-                                font-weight: 500;
-                                color: ${colors.text};
-                              `}
-                            >
-                              {getStatValue(stat)}
-                            </span>
-                            <span
-                              css={css`
-                                font-size: 12px;
-                                color: ${colors.muted};
-                                margin-left: 6px;
-                              `}
-                            >
-                              {stat}
-                            </span>
-                          </div>
-                          {index < visibleStats.length - 1 && (
-                            <span
-                              css={css`
-                                color: ${colors.mutedLight};
-                                margin-left: 12px;
-                                font-size: 12px;
-                              `}
-                            >
-                              //
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )
-                }
-
-                // Inline style (default - number followed by label)
-                return (
-                  <div
-                    css={css`
-                      display: flex;
-                      gap: 24px;
-                      margin-top: 20px;
-                      padding: 16px 0;
-                      border-top: 1px solid ${colors.border};
-                      border-bottom: 1px solid ${colors.border};
-                      ${alignmentStyle}
-                    `}
-                  >
-                    {visibleStats.map((stat) => (
-                      <div
-                        key={stat}
-                        css={css`
-                          cursor: default;
-                        `}
-                      >
-                        <span
-                          css={css`
-                            font-size: 1.1rem;
-                            font-weight: 500;
-                            color: ${colors.text};
-                          `}
-                        >
-                          {getStatValue(stat)}
-                        </span>
-                        <span
-                          css={css`
-                            font-size: 12px;
-                            color: ${colors.muted};
-                            margin-left: 6px;
-                          `}
-                        >
-                          {stat}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )
-              })()}
-
-              {/* Follow Button and Newsletter Subscription - customizable */}
-              {(() => {
-                const buttonsOrder = user.buttonsOrder || ['follow', 'newsletter']
-                const buttonsVisibility = user.buttonsVisibility || { follow: false, newsletter: true }
-                const visibleButtons = buttonsOrder.filter(btn => buttonsVisibility[btn] !== false)
-
-                if (visibleButtons.length === 0) return null
-
-                return (
-                  <div css={css`margin-top: 16px; display: flex; flex-direction: column; gap: 10px;`}>
-                    {visibleButtons.map((btn) => {
-                      if (btn === 'follow') {
-                        return mounted ? (
-                          <FollowButton
-                            key="follow"
-                            targetUserId={user.id}
-                            targetUsername={user.name}
-                            targetDisplayName={user.displayName}
-                            currentUserId={currentUser?.uid}
-                            initialIsFollowing={isFollowing}
-                            colors={colors}
-                          />
-                        ) : null
-                      }
-                      if (btn === 'newsletter') {
-                        // Check button style preference
-                        const guestbookEnabled = user.guestbookVisibility !== false
-                        const isSeparateStyle = user.guestbookButtonStyle === 'separate'
-
-                        if (isSeparateStyle) {
-                          // Separate buttons for newsletter and guestbook
-                          return (
-                            <div key="newsletter" css={css`display: flex; flex-direction: column; gap: 8px; width: 100%;`}>
-                              <SubscribeOrSign
-                                authorUsername={user.name}
-                                authorDisplayName={user.displayName}
-                                colors={colors}
-                                enableNewsletter={true}
-                                enableGuestbook={false}
-                                newsletterButtonText={user.newsletterButtonText || ''}
-                                guestbookButtonText={user.guestbookButtonText || ''}
-                              />
-                              {guestbookEnabled && (
-                                <SubscribeOrSign
-                                  authorUsername={user.name}
-                                  authorDisplayName={user.displayName}
-                                  colors={colors}
-                                  enableNewsletter={false}
-                                  enableGuestbook={true}
-                                  newsletterButtonText={user.newsletterButtonText || ''}
-                                  guestbookButtonText={user.guestbookButtonText || ''}
-                                />
-                              )}
-                            </div>
-                          )
-                        }
-
-                        // Combined button (default)
-                        return (
-                          <SubscribeOrSign
-                            key="newsletter"
-                            authorUsername={user.name}
-                            authorDisplayName={user.displayName}
-                            colors={colors}
-                            enableNewsletter={true}
-                            enableGuestbook={guestbookEnabled}
-                            newsletterButtonText={user.newsletterButtonText || ''}
-                            guestbookButtonText={user.guestbookButtonText || ''}
-                          />
-                        )
-                      }
-                      return null
-                    })}
-                  </div>
-                )
-              })()}
-
-              {/* Render sections based on sectionOrder */}
-              {sectionRenderOrder.map((sectionType) => {
-                // Skills/Tags Section
-                if (sectionType === 'skills' && hasSkills) {
-                  return (
-                    <div key="skills">
-                      {user.dividersVisibility?.skills !== false && (
-                        <hr css={css`opacity: 0.15; margin-top: 20px; margin-bottom: 32px; border-color: ${colors.text};`} />
-                      )}
-                      {user.dividersVisibility?.skills === false && (
-                        <div css={css`margin-top: 32px;`} />
-                      )}
-                      <p css={css`font-weight: 500; margin-bottom: 8px;`}>
-                        {user.skillsSectionTitle || 'What I work with'}
-                      </p>
-                      <div css={css`max-width: 100%; line-height: 30px; word-wrap: break-word; word-break: break-word; margin-top: 16px;`}>
-                        {user.skills.map((skill, index) => (
-                          <span
-                            key={index}
-                            css={css`
-                              cursor: default;
-                              transition: 0.5s ease-in-out;
-                              font-size: 14px;
-                              color: ${colors.muted};
-                              border-radius: 4px;
-                              padding: 2px 8px;
-                              margin-bottom: 10px;
-                              margin-right: 8px;
-                              border: 1px solid ${colors.border};
-                              display: inline-block;
-
-                              &:hover {
-                                color: ${colors.hoverText};
-                              }
-                            `}
-                          >
-                            <ColorDot color={getSkillColor(index)} />
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )
-                }
-
-                // Work Experience Section
-                if (sectionType === 'work' && hasWork) {
-                  return (
-                    <div key="work">
-                      {user.dividersVisibility?.work !== false && (
-                        <hr css={css`opacity: 0.15; margin-top: 20px; margin-bottom: 32px; border-color: ${colors.text};`} />
-                      )}
-                      {user.dividersVisibility?.work === false && (
-                        <div css={css`margin-top: 32px;`} />
-                      )}
-                      <ExperienceList
-                        sectionTitle={user.workSectionTitle || 'Work'}
-                        entries={user.workExperience}
-                        colors={colors}
-                        style={user.workStyle || 'timeline'}
-                        lineColor={experienceLineColor}
-                        dotColor={COLOR_PALETTE[2]}
-                        headingFont={sanitizeFontFamily(user.fontSettings?.headingFont, 'Inter')}
-                        bodyFont={sanitizeFontFamily(user.fontSettings?.bodyFont, 'Inter')}
-                      />
-                    </div>
-                  )
-                }
-
-                // Education Section
-                if (sectionType === 'education' && hasEducation) {
-                  return (
-                    <div key="education">
-                      {user.dividersVisibility?.education !== false && (
-                        <hr css={css`opacity: 0.15; margin-top: 20px; margin-bottom: 32px; border-color: ${colors.text};`} />
-                      )}
-                      {user.dividersVisibility?.education === false && (
-                        <div css={css`margin-top: 32px;`} />
-                      )}
-                      <ExperienceList
-                        sectionTitle={user.educationSectionTitle || 'Education'}
-                        entries={user.education}
-                        colors={colors}
-                        style={user.educationStyle || 'timeline'}
-                        lineColor={experienceLineColor}
-                        dotColor={COLOR_PALETTE[1]}
-                        headingFont={sanitizeFontFamily(user.fontSettings?.headingFont, 'Inter')}
-                        bodyFont={sanitizeFontFamily(user.fontSettings?.bodyFont, 'Inter')}
-                      />
-                    </div>
-                  )
-                }
-
-                // Writing Section
-                if (sectionType === 'writing' && user.posts.length > 0) {
-                  return (
-                    <div key="writing">
-                      {user.dividersVisibility?.writing !== false && (
-                        <hr css={css`opacity: 0.15; margin-top: 20px; margin-bottom: 32px; border-color: ${colors.text};`} />
-                      )}
-                      {user.dividersVisibility?.writing === false && (
-                        <div css={css`margin-top: 32px;`} />
-                      )}
-                      <p css={css`font-weight: 500; margin-bottom: 8px;`}>
-                        Writing
-                      </p>
-                      <div css={css`display: flex; flex-direction: column; gap: 20px; margin-top: 16px;`}>
-                        {user.posts.map((post) => (
-                          <Link key={post.id} href={user.isCustomDomain ? `/${post.slug}` : `/${user.name}/${post.slug}`}>
-                            <a
-                              css={css`
-                                cursor: pointer;
-                                text-decoration: none;
-                                display: block;
-                                transition: 0.3s ease-in-out;
-
-                                &:hover {
-                                  opacity: 0.7;
-                                }
-                              `}
-                            >
-                              {/* Title with dot */}
-                              <p css={css`
-                                font-weight: 500;
-                                color: ${colors.text};
-                                margin-bottom: 4px;
-                                font-size: 14px;
-                                font-family: '${sanitizeFontFamily(user.fontSettings?.headingFont, 'Inter')}', -apple-system, BlinkMacSystemFont, sans-serif;
-                              `}>
-                                <ColorDot color={getPostColor(post)} />
-                                {post.title ? htmlToText(post.title) : 'Untitled'}
-                              </p>
-                              {/* Excerpt and date */}
-                              <p css={css`
-                                font-size: 13px;
-                                color: ${colors.muted};
-                                line-height: 1.5;
-                                font-family: '${sanitizeFontFamily(user.fontSettings?.bodyFont, 'Inter')}', Georgia, serif;
-                              `}>
-                                {(() => {
-                                  // Check if excerpt has actual content (not just whitespace/empty)
-                                  const excerptText = post.excerpt ? htmlToText(post.excerpt).trim() : ''
-                                  const text = excerptText || htmlToText(post.content).trim()
-                                  // Limit to reasonable length for preview
-                                  if (!text) return ''
-                                  return text.length > 150 ? text.substring(0, 150) + '...' : text
-                                })()}
-                                {' '}
-                                <span css={css`opacity: 0.7;`}>
-                                  // {formatShortDate(post.lastEdited)}
-                                </span>
-                              </p>
-                            </a>
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  )
-                }
-
-                // Gallery, Music, Shop and Map blocks (components/blocks)
-                if (
-                  (sectionType === 'gallery' && hasGallery) ||
-                  (sectionType === 'music' && hasMusic) ||
-                  (sectionType === 'shop' && hasShop) ||
-                  (sectionType === 'map' && hasMap)
-                ) {
-                  const titles = {
-                    gallery: user.gallerySectionTitle || 'Gallery',
-                    music: user.musicSectionTitle || 'Music',
-                    shop: user.shopSectionTitle || 'Shop',
-                    map: user.mapSectionTitle || 'Map',
-                  }
-                  return (
-                    <div key={sectionType} id={sectionType}>
-                      {user.dividersVisibility?.[sectionType] !== false && (
-                        <hr css={css`opacity: 0.15; margin-top: 20px; margin-bottom: 32px; border-color: ${colors.text};`} />
-                      )}
-                      {user.dividersVisibility?.[sectionType] === false && (
-                        <div css={css`margin-top: 32px;`} />
-                      )}
-                      <p css={css`font-weight: 500; margin-bottom: 8px;`}>
-                        {titles[sectionType]}
-                      </p>
-                      {sectionType === 'gallery' && <GalleryBlock gallery={user.gallery} />}
-                      {sectionType === 'music' && <MusicBlock music={user.music} username={user.name} />}
-                      {sectionType === 'shop' && (
-                        <ShopGrid products={user.shopProducts} username={user.name} onCustomDomain={user.isCustomDomain === true} />
-                      )}
-                      {sectionType === 'map' && <MapBlock map={user.map} />}
-                    </div>
-                  )
-                }
-
-                // Guest Book Section - render if visibility is enabled (allow client-side fetch if SSR returns empty)
-                if (sectionType === 'guestbook' && user.guestbookVisibility !== false) {
-                  return (
-                    <div key="guestbook">
-                      {user.dividersVisibility?.guestbook !== false && (
-                        <hr css={css`opacity: 0.15; margin-top: 20px; margin-bottom: 32px; border-color: ${colors.text};`} />
-                      )}
-                      {user.dividersVisibility?.guestbook === false && (
-                        <div css={css`margin-top: 32px;`} />
-                      )}
-                      <GuestBookEntries
-                        authorUsername={user.name}
-                        initialEntries={guestbookEntries || []}
-                        colors={colors}
-                        sectionTitle={user.guestbookSectionTitle || 'Guest Book'}
-                      />
-                    </div>
-                  )
-                }
-
-                // Custom Sections
-                if (sectionType === 'custom' && hasCustomSections) {
-                  // Width mapping for blank sections
-                  const getWidthStyle = (width) => {
-                    switch (width) {
-                      case 'small': return '25%'
-                      case 'medium': return '50%'
-                      case 'large': return '75%'
-                      case 'full': return '100%'
-                      default: return '50%'
-                    }
-                  }
-
-                  return (
-                    <div key="custom">
-                      {user.customSections.map((section, index) => (
-                        <div key={index}>
-                          {user.dividersVisibility?.custom !== false && (
-                            <hr css={css`opacity: 0.15; margin-top: 20px; margin-bottom: 32px; border-color: ${colors.text};`} />
-                          )}
-                          {user.dividersVisibility?.custom === false && (
-                            <div css={css`margin-top: 32px;`} />
-                          )}
-                          {section.type === 'blank' ? (
-                            <div
-                              css={css`
-                                width: ${getWidthStyle(section.width)};
-                                min-height: 100px;
-                              `}
-                              data-blank-section="true"
-                              data-section-index={index}
-                            />
-                          ) : (
-                            <>
-                              <p css={css`font-weight: 500; margin-bottom: 8px;`}>
-                                {section.title}
-                              </p>
-                              <p css={css`color: ${colors.muted}; a { color: inherit; }; margin-top: 16px;`}>
-                                {section.content}
-                              </p>
-                            </>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )
-                }
-
-                return null
-              })}
-
-              {/* Footer - exactly like berrysauce */}
-              <div css={css`font-size: 12px; margin-top: 64px;`}>
-                <p css={css`color: ${colors.muted}; a { color: inherit; }`}>
-                  {/* The words on this page are the writer's, not Bublr's */}
-                  Copyright &copy; {currentYear} {user.displayName || user.name}<br />
-                  {/* Show custom footer text, "Made with Bublr" default, or nothing if empty string */}
-                  {user.customBranding?.footerText ? (
-                    <>
-                      <span>{user.customBranding.footerText}</span>
-                      &nbsp;&middot;&nbsp;
-                    </>
-                  ) : user.customBranding?.footerText === '' ? (
-                    // Empty string = hide branding entirely
-                    null
-                  ) : (
-                    // No customBranding set = show default
-                    <>
-                      <a href="https://bublr.life" target="_blank" rel="noreferrer">Made with Bublr</a>
-                      &nbsp;&middot;&nbsp;
-                    </>
-                  )}
-                  <a href="https://bublr.life/terms" target="_blank" rel="noreferrer">Terms</a>
-                  &nbsp;&middot;&nbsp;
-                  <a href="https://bublr.life/privacy" target="_blank" rel="noreferrer">Privacy</a>
-                </p>
-                {/* Theme toggle button - like berrysauce's High Contrast button */}
-                {mounted && (
-                  <button
-                    onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-                    css={css`
-                      font-size: 14px;
-                      font-family: Inter, sans-serif;
-                      color: ${colors.muted};
-                      border-radius: 4px;
-                      padding: 2px 8px;
-                      margin-top: -36px;
-                      border: 1px solid ${colors.border};
-                      background-color: transparent;
-                      float: right;
-                      cursor: pointer;
-                      transition: all 0.3s ease;
-
-                      &:hover {
-                        color: ${colors.text};
-                        border-color: ${colors.text};
-                      }
-                    `}
-                  >
-                    {resolvedTheme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
+      {main}
+      {currentUser && currentUser.uid === user.id ? <OwnerEditLink /> : null}
       </ProfileCanvas>
 
       {/* Organization schema - critical for E-E-A-T */}
@@ -1588,7 +1714,7 @@ export default function Profile({ user, organizationSchema, profilePageSchema, b
   )
 }
 
-export async function getServerSideProps({ params, req }) {
+export async function getServerSideProps({ params, req, res }) {
   const { username } = params
   const host = req.headers.host || ''
   const hostWithoutPort = host.split(':')[0]
@@ -1631,319 +1757,9 @@ export async function getServerSideProps({ params, req }) {
 
   try {
     const user = await getUserByName(username)
-
-    // Check if this is being accessed via a custom domain (with grace period support)
-    const isCustomDomain = user.customDomain?.domain === hostWithoutPort &&
-                           user.customDomain?.status === 'verified' &&
-                           hasActiveAccess(user)
-
-    // Add isCustomDomain flag to user for frontend use
-    user.isCustomDomain = isCustomDomain
-
-    // Serialize subscription Firestore Timestamps to avoid JSON serialization errors
-    if (user.subscription) {
-      user.subscription = {
-        ...user.subscription,
-        currentPeriodStart: user.subscription.currentPeriodStart?.toDate?.()
-          ? user.subscription.currentPeriodStart.toDate().getTime()
-          : user.subscription.currentPeriodStart?.toMillis?.()
-            ? user.subscription.currentPeriodStart.toMillis()
-            : user.subscription.currentPeriodStart || null,
-        currentPeriodEnd: user.subscription.currentPeriodEnd?.toDate?.()
-          ? user.subscription.currentPeriodEnd.toDate().getTime()
-          : user.subscription.currentPeriodEnd?.toMillis?.()
-            ? user.subscription.currentPeriodEnd.toMillis()
-            : user.subscription.currentPeriodEnd || null,
-      }
-    }
-
-    // Process posts efficiently
-    const processedPosts = user.posts
-      .filter(p => p.published)
-      .map(p => ({
-        ...p,
-        lastEdited: toMillis(p.lastEdited) || Date.now(),
-      }))
-      .sort((a, b) => b.lastEdited - a.lastEdited)
-      .slice(0, 20)
-
-    user.posts = processedPosts
-
-    // Ensure socialLinks exists
-    if (!user.socialLinks) {
-      user.socialLinks = {}
-    }
-
-    // Ensure skills exists
-    if (!user.skills) {
-      user.skills = []
-    }
-
-    // Ensure customSections exists
-    if (!user.customSections) {
-      user.customSections = []
-    }
-
-    // Ensure skillsSectionTitle exists
-    if (!user.skillsSectionTitle) {
-      user.skillsSectionTitle = ''
-    }
-
-    // Ensure experience (work/education) fields exist and are JSON-serializable
-    const normalizeExperience = (list) =>
-      (Array.isArray(list) ? list : []).map(e => ({
-        title: e?.title || '',
-        organization: e?.organization || '',
-        url: e?.url || '',
-        avatarSource: e?.avatarSource || 'glass',
-        startDate: e?.startDate || '',
-        endDate: e?.endDate || '',
-        current: e?.current || false,
-        location: e?.location || '',
-        description: e?.description || '',
-      }))
-    user.workExperience = normalizeExperience(user.workExperience)
-    user.education = normalizeExperience(user.education)
-    if (!user.workSectionTitle) {
-      user.workSectionTitle = ''
-    }
-    if (!user.educationSectionTitle) {
-      user.educationSectionTitle = ''
-    }
-    if (!user.workStyle) {
-      user.workStyle = 'timeline'
-    }
-    if (!user.educationStyle) {
-      user.educationStyle = 'timeline'
-    }
-
-    // Ensure sectionOrder exists and includes guestbook
-    if (!user.sectionOrder) {
-      user.sectionOrder = ['skills', 'writing', 'guestbook', 'custom']
-    } else if (!user.sectionOrder.includes('guestbook')) {
-      // Add guestbook to existing sectionOrder (for users who had custom order before guestbook feature)
-      // Insert after 'writing' if it exists, otherwise at the end before 'custom'
-      const writingIndex = user.sectionOrder.indexOf('writing')
-      const customIndex = user.sectionOrder.indexOf('custom')
-      if (writingIndex !== -1) {
-        user.sectionOrder.splice(writingIndex + 1, 0, 'guestbook')
-      } else if (customIndex !== -1) {
-        user.sectionOrder.splice(customIndex, 0, 'guestbook')
-      } else {
-        user.sectionOrder.push('guestbook')
-      }
-    }
-
-    // Guest book defaults
-    if (user.guestbookVisibility === undefined) {
-      user.guestbookVisibility = true
-    }
-    if (!user.guestbookSectionTitle) {
-      user.guestbookSectionTitle = 'Guest Book'
-    }
-
-    // Custom button text defaults (empty string means use default text)
-    if (user.newsletterButtonText === undefined) {
-      user.newsletterButtonText = ''
-    }
-    if (user.guestbookButtonText === undefined) {
-      user.guestbookButtonText = ''
-    }
-
-    // Include customBranding if it exists (for premium users)
-    if (!user.customBranding) {
-      user.customBranding = null
-    }
-
-    // Ensure followers and following arrays exist for stats display
-    if (!user.followers) {
-      user.followers = []
-    }
-
-    if (!user.following) {
-      user.following = []
-    }
-
-    // Ensure subscribers exists (only the count reaches the page, see toPublicUser)
-    if (!user.subscribers) {
-      user.subscribers = []
-    }
-
-    // Ensure statsVisibility exists
-    if (!user.statsVisibility) {
-      user.statsVisibility = { followers: false, following: false, subscribers: false }
-    }
-
-    // Ensure statsOrder exists
-    if (!user.statsOrder) {
-      user.statsOrder = ['followers', 'following', 'subscribers']
-    }
-
-    // Ensure statsStyle exists
-    if (!user.statsStyle) {
-      user.statsStyle = 'separator'
-    }
-
-    // Ensure statsAlignment exists
-    if (!user.statsAlignment) {
-      user.statsAlignment = 'center'
-    }
-
-    // Ensure buttonsVisibility exists
-    if (!user.buttonsVisibility) {
-      user.buttonsVisibility = { follow: false, newsletter: true }
-    }
-
-    // Ensure buttonsOrder exists
-    if (!user.buttonsOrder) {
-      user.buttonsOrder = ['follow', 'newsletter']
-    }
-
-    // Ensure dividersVisibility exists
-    if (!user.dividersVisibility) {
-      user.dividersVisibility = { skills: true, work: true, education: true, writing: true, guestbook: true, custom: true }
-    }
-
-    // Banner defaults
-    if (!user.banner) {
-      user.banner = null
-    }
-    if (!user.bannerPosition) {
-      user.bannerPosition = 'center'
-    }
-    if (!user.bannerStyle) {
-      user.bannerStyle = 'rounded'
-    }
-    if (!user.bannerFade) {
-      user.bannerFade = 'subtle'
-    }
-    if (!user.bannerOverlay) {
-      user.bannerOverlay = 'none'
-    }
-
-    // Avatar frame defaults
-    if (!user.avatarFrame) {
-      user.avatarFrame = {
-        type: 'none',
-        color: null,
-        gradientColors: null,
-        customUrl: null,
-        size: 'medium'
-      }
-    }
-
-    // Font settings defaults (with sanitization for security)
-    if (!user.fontSettings) {
-      user.fontSettings = {
-        headingFont: 'Inter',
-        bodyFont: 'Inter',
-        codeFont: 'JetBrains Mono'
-      }
-    } else {
-      // Sanitize existing font settings
-      user.fontSettings = {
-        headingFont: sanitizeFontFamily(user.fontSettings.headingFont, 'Inter'),
-        bodyFont: sanitizeFontFamily(user.fontSettings.bodyFont, 'Inter'),
-        codeFont: sanitizeFontFamily(user.fontSettings.codeFont, 'JetBrains Mono')
-      }
-    }
-
-    // Calculate custom fonts to load (exclude defaults that are globally loaded)
-    const defaultFonts = ['Inter', 'Newsreader', 'JetBrains Mono']
-    const customFonts = [
-      user.fontSettings.headingFont,
-      user.fontSettings.bodyFont,
-      user.fontSettings.codeFont
-    ]
-      .filter(f => f && !defaultFonts.includes(f))
-      .filter((f, i, arr) => arr.indexOf(f) === i) // Remove duplicates
-
-    // Profile decorations defaults
-    if (!user.profileDecorations) {
-      user.profileDecorations = {
-        enabled: false,
-        updatedAt: null,
-        items: []
-      }
-    }
-
-    // Generate schemas server-side for SSR compatibility
-    const organizationSchema = generateOrganizationSchema()
-    const profilePageSchema = generateProfilePageSchema({
-      name: user.displayName,
-      username: user.name,
-      photo: user.photo,
-      about: user.about,
-      socialLinks: user.socialLinks,
-      website: user.link,
-      postCount: user.posts?.length || 0,
-      followerCount: user.followers?.length || 0,
-      subscriberCount: (user.subscribers || []).filter(s => !(s && s.pending === true)).length
-    })
-
-    // Breadcrumb schema for navigation SEO
-    const breadcrumbSchema = generateBreadcrumbSchema([
-      { name: 'Home', url: 'https://bublr.life' },
-      { name: 'Writers', url: 'https://bublr.life/explore' },
-      { name: user.displayName, url: `https://bublr.life/${user.name}` }
-    ])
-
-    // Newsletter schema for AI discoverability (only if newsletter is enabled)
-    const newsletterSchema = user.buttonsVisibility?.newsletter !== false
-      ? generateNewsletterSchema({
-          authorName: user.displayName,
-          authorUsername: user.name,
-          authorPhoto: user.photo,
-          authorAbout: user.about,
-          subscriberCount: (user.subscribers || []).filter(s => !(s && s.pending === true)).length
-        })
-      : null
-
-    // Fetch guestbook entries if guestbook is enabled
-    // Using simple query without composite index to maximize compatibility
-    let guestbookEntries = []
-    if (user.guestbookVisibility !== false) {
-      try {
-        // Fetch ALL guestbook entries (no filtering) to avoid needing composite indexes
-        const guestbookSnapshot = await firestore
-          .collection('users')
-          .doc(user.id)
-          .collection('guestbook')
-          .limit(100)
-          .get()
-
-        // Filter and transform in memory
-        guestbookEntries = guestbookSnapshot.docs
-          .map((doc) => {
-            const data = doc.data()
-            return {
-              id: doc.id,
-              name: data.name,
-              message: data.message || '',
-              signaturePath: data.signaturePath,
-              signatureViewBox: data.signatureViewBox,
-              moderationStatus: data.moderationStatus,
-              createdAt: data.createdAt?.toDate?.()?.toISOString() || new Date().toISOString(),
-            }
-          })
-          // Filter for approved entries only
-          .filter(entry => entry.moderationStatus === 'approved')
-          // Remove moderationStatus from final output (not needed on client)
-          .map(({ moderationStatus, ...entry }) => entry)
-          // Sort by createdAt descending
-          .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-          .slice(0, 12)
-      } catch (guestbookError) {
-        // Continue without guestbook entries - client-side will try to fetch
-        console.error('Failed to fetch guestbook entries:', guestbookError.message)
-      }
-    }
-
-    return {
-      // Strip private fields (subscriber emails, API keys, billing) last, after
-      // the schemas above have used the follower/subscriber counts
-      props: { user: toPublicUser(user), organizationSchema, profilePageSchema, breadcrumbSchema, newsletterSchema, customFonts, guestbookEntries },
-    }
+    const result = await buildProfileProps(user, { hostWithoutPort })
+    setProfileCacheHeaders(res)
+    return result
   } catch (err) {
     console.log(err)
     return { notFound: true }

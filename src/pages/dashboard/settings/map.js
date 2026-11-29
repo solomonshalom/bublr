@@ -290,7 +290,7 @@ function MapEditor({ user }) {
       <DsSection
         title="Preview"
         description="How the map looks on your profile."
-        action={user.name ? <DsButton size="sm" variant="outline" href={`/${user.name}#map`} target="_blank" rel="noreferrer">View profile</DsButton> : null}
+        action={user.name ? <DsButton size="sm" variant="outline" href={`/${user.name}?v=${Date.now().toString(36)}#map`} target="_blank" rel="noreferrer">View profile</DsButton> : null}
       >
         <div css={previewFrame}>
           {preview.places.length ? (

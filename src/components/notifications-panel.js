@@ -11,6 +11,7 @@ import { htmlToText } from 'html-to-text'
 import { panelVariants, backdropVariants } from '../lib/animation-config'
 import { LoadingContainer } from './loading-container'
 import { FadeIn } from './fade-in'
+import { avatarUrl } from '../lib/avatar'
 
 // Notification type colors
 const NOTIFICATION_COLORS = {
@@ -166,7 +167,7 @@ function NotificationItem({ notification, onMarkRead }) {
 
       {/* Avatar */}
       <img
-        src={notification.actorPhoto || `https://api.dicebear.com/7.x/initials/svg?seed=${notification.actorName}`}
+        src={notification.actorPhoto || avatarUrl(notification.actorName)}
         alt={notification.actorName}
         css={css`
           width: 32px;
@@ -338,7 +339,7 @@ function SubscriberItem({ subscriber, onRemove, isRemoving }) {
     >
       {/* Avatar using DiceBear Dylan style */}
       <img
-        src={`https://api.dicebear.com/9.x/dylan/svg?seed=${encodeURIComponent(email)}`}
+        src={avatarUrl(email)}
         alt={email}
         css={css`
           width: 32px;
@@ -427,7 +428,7 @@ function FollowingItem({ user: profile, onClose }) {
         `}
       >
         <img
-          src={profile.photo || `https://api.dicebear.com/9.x/dylan/svg?seed=${encodeURIComponent(profile.name)}`}
+          src={profile.photo || avatarUrl(profile.name)}
           alt={profile.displayName}
           data-pfp="true"
           css={css`

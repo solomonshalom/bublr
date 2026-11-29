@@ -2,10 +2,10 @@
 import { css, keyframes } from '@emotion/react'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { Cross2Icon, PlusIcon, TrashIcon, ChevronUpIcon, ChevronDownIcon, DragHandleDots2Icon, ExternalLinkIcon, CheckCircledIcon, CrossCircledIcon } from '@radix-ui/react-icons'
+import { Cross2Icon, PlusIcon, TrashIcon, ChevronUpIcon, ChevronDownIcon, DragHandleDots2Icon, CheckCircledIcon } from '@radix-ui/react-icons'
 import { useDocumentData } from 'react-firebase-hooks/firestore'
 
-import { firestore, auth } from '../lib/firebase'
+import { firestore } from '../lib/firebase'
 import { authedFetch } from '../lib/authed-fetch'
 import { isReservedUsername } from '../lib/reserved-usernames'
 import { withBlockSections } from '../lib/profile-sections'
@@ -39,6 +39,13 @@ const SERVER_MANAGED_USER_FIELDS = [
   'shopSectionTitle',
   'map',
   'mapSectionTitle',
+  'podcast',
+  'podcastSectionTitle',
+  'podcastEmail',
+  // Layout & theme and onboarding have their own pages
+  'profileLayout',
+  'profileTheme',
+  'onboarding',
   'shopOrders',
   'hasShopAccess',
   'integrations',
@@ -64,40 +71,9 @@ import { useI18n, SUPPORTED_UI_LANGUAGES } from '../lib/i18n'
 import FontPicker from './font-picker'
 import { DEFAULT_FONTS } from '../lib/fonts'
 import DsSwitch from './dashboard/ds-switch'
-
-// Status badge component for domain status
-const StatusBadge = ({ status }) => {
-  const colors = {
-    verified: { bg: '#dcfce7', text: '#166534', border: '#86efac' },
-    pending: { bg: '#fef9c3', text: '#854d0e', border: '#fde047' },
-    error: { bg: '#fee2e2', text: '#991b1b', border: '#fca5a5' },
-  }
-  const c = colors[status] || colors.pending
-
-  return (
-    <span
-      css={css`
-        display: inline-flex;
-        align-items: center;
-        gap: 0.25rem;
-        padding: 0.25rem 0.5rem;
-        font-size: 0.7rem;
-        font-weight: 500;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
-        border-radius: 9999px;
-        background: ${c.bg};
-        color: ${c.text};
-        border: 1px solid ${c.border};
-      `}
-    >
-      {status === 'verified' && <CheckCircledIcon width={12} height={12} />}
-      {status === 'pending' && <span css={css`width: 8px; height: 8px; border-radius: 50%; background: ${c.text};`} />}
-      {status === 'error' && <CrossCircledIcon width={12} height={12} />}
-      {status}
-    </span>
-  )
-}
+import { avatarUrl } from '../lib/avatar'
+import { NEWSLETTER_TEMPLATE } from '../lib/email-templates'
+import CustomDomainSettings from './custom-domain/custom-domain-settings'
 
 const StyledLabel = props => (
   <label
@@ -412,7 +388,7 @@ const ProfilePictureUpload = ({ currentPhoto, onPhotoChange }) => {
           onClick={() => fileInputRef.current?.click()}
         >
           <img
-            src={currentPhoto || 'https://api.dicebear.com/7.x/shapes/svg?seed=default'}
+            src={currentPhoto || avatarUrl('bublr')}
             alt="Profile"
             css={css`
               width: 100%;
@@ -641,6 +617,20 @@ const TagInput = ({ tags, onChange, placeholder }) => {
 
 // Ensure the section order contains every known section, injecting newer ones
 // (guest book, work, education) for profiles created before those features shipped.
+// Firestore hands maps back with their keys in alphabetical order, so a
+// plain JSON.stringify of a just-saved Work entry never matched the one being
+// edited, and the editor said "Unsaved" forever. Compare with sorted keys.
+const sortKeys = value =>
+  Array.isArray(value)
+    ? value.map(sortKeys)
+    : value && typeof value === 'object'
+      ? Object.keys(value).sort().reduce((out, key) => {
+          out[key] = sortKeys(value[key])
+          return out
+        }, {})
+      : value
+const sameShape = value => JSON.stringify(sortKeys(value))
+
 const normalizeSectionOrder = order => {
   let result =
     Array.isArray(order) && order.length
@@ -1072,89 +1062,8 @@ const ExperienceSection = ({
   </>
 )
 
-// Default email template for reference
-const DEFAULT_EMAIL_TEMPLATE = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>New post from {{authorName}}</title>
-</head>
-<body style="margin: 0; padding: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 1.6; color: #2e2e2e; background-color: #f5f5f5;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f5f5; padding: 40px 20px;">
-    <tr>
-      <td align="center">
-        <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 520px; background-color: #ffffff; border-radius: 8px; overflow: hidden;">
-          <!-- Color bar -->
-          <tr>
-            <td style="height: 4px; background-color: {{postColor}};"></td>
-          </tr>
-
-          <!-- Content -->
-          <tr>
-            <td style="padding: 32px;">
-              <!-- Author info -->
-              <table cellpadding="0" cellspacing="0" style="margin-bottom: 24px;">
-                <tr>
-                  <td style="width: 40px; vertical-align: middle;">
-                    <img src="{{authorPhoto}}" alt="{{authorName}}" width="40" height="40" style="border-radius: 50%; display: block;">
-                  </td>
-                  <td style="padding-left: 12px; vertical-align: middle;">
-                    <span style="font-weight: 500; color: #2e2e2e;">{{authorName}}</span>
-                    <span style="color: #6f6f6f;"> published a new post</span>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- Post title -->
-              <h1 style="margin: 0 0 16px 0; font-size: 20px; font-weight: 500; color: #2e2e2e; line-height: 1.3;">
-                <a href="{{postUrl}}" style="color: inherit; text-decoration: none;">{{title}}</a>
-              </h1>
-
-              <!-- Excerpt/Preview -->
-              <p style="margin: 0 0 20px 0; color: #6f6f6f; font-size: 14px; line-height: 1.6;">
-                {{excerpt}}
-              </p>
-
-              <!-- Content preview -->
-              <p style="margin: 0 0 24px 0; color: #6f6f6f; font-size: 14px; line-height: 1.7;">
-                {{content}}
-              </p>
-
-              <!-- CTA Button -->
-              <table cellpadding="0" cellspacing="0" style="margin-bottom: 32px;">
-                <tr>
-                  <td style="background-color: #2e2e2e; border-radius: 6px;">
-                    <a href="{{postUrl}}" style="display: inline-block; padding: 12px 24px; color: #ffffff; text-decoration: none; font-weight: 500; font-size: 14px;">
-                      Read Full Post
-                    </a>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- Footer -->
-              <table width="100%" cellpadding="0" cellspacing="0" style="border-top: 1px solid #e5e5e5; padding-top: 24px;">
-                <tr>
-                  <td>
-                    <p style="margin: 0 0 8px 0; font-size: 12px; color: #9a9a9a;">
-                      You're receiving this because you subscribed to {{authorName}}'s newsletter on Bublr.
-                    </p>
-                    <p style="margin: 0; font-size: 12px;">
-                      <a href="{{unsubscribeUrl}}" style="color: #6f6f6f; text-decoration: underline;">Unsubscribe</a>
-                      <span style="color: #c7c7c7; margin: 0 8px;">|</span>
-                      <a href="https://bublr.life" style="color: #6f6f6f; text-decoration: underline;">Visit Bublr</a>
-                    </p>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`
+// The starting point for a custom template: Bublr's own newsletter email, with {{placeholders}}
+const DEFAULT_EMAIL_TEMPLATE = NEWSLETTER_TEMPLATE
 
 // Newsletter Template Section Component (for paid users)
 function NewsletterTemplateSection({ userId, hasAccess, currentTemplate, onError, onSuccess }) {
@@ -1433,716 +1342,6 @@ function NewsletterTemplateSection({ userId, hasAccess, currentTemplate, onError
 }
 
 // Custom Domain Section Component
-function CustomDomainSection({ userId, userName }) {
-  const { t } = useI18n()
-  const [subscriptionStatus, setSubscriptionStatus] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [domain, setDomain] = useState('')
-  const [footerText, setFooterText] = useState('')
-  const [domainError, setDomainError] = useState(null)
-  const [domainSuccess, setDomainSuccess] = useState(null)
-  const [actionLoading, setActionLoading] = useState(false)
-  const [verifying, setVerifying] = useState(false)
-  const [userEmail, setUserEmail] = useState('')
-  const [emailFromAuth, setEmailFromAuth] = useState(false)
-
-  // Get email from Firebase Auth directly
-  useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged((user) => {
-      if (user) {
-        // Try to get email from user object or providerData
-        const email = user.email ||
-          (user.providerData && user.providerData[0]?.email) ||
-          null
-        if (email) {
-          setUserEmail(email)
-          setEmailFromAuth(true)
-        }
-      }
-    })
-    return () => unsubscribe()
-  }, [])
-
-  // Fetch subscription status on mount
-  useEffect(() => {
-    async function fetchStatus() {
-      try {
-        const res = await authedFetch(`/api/subscription/status?userId=${userId}`)
-        const data = await res.json()
-        setSubscriptionStatus(data)
-        if (data.customDomain?.domain) {
-          setDomain(data.customDomain.domain)
-        }
-        if (data.customBranding?.footerText !== undefined) {
-          setFooterText(data.customBranding.footerText)
-        }
-      } catch (err) {
-        console.error('Error fetching subscription status:', err)
-      } finally {
-        setLoading(false)
-      }
-    }
-    if (userId) {
-      fetchStatus()
-    }
-  }, [userId])
-
-  const handleSubscribe = async () => {
-    // Validate required fields before making API call
-    if (!userId) {
-      setDomainError('User ID not available. Please try refreshing the page.')
-      return
-    }
-    if (!userEmail || !userEmail.includes('@')) {
-      setDomainError('Please enter a valid email address.')
-      return
-    }
-
-    setActionLoading(true)
-    setDomainError(null)
-    try {
-      const res = await authedFetch('/api/subscription/create-checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, userEmail, userName }),
-      })
-      const data = await res.json()
-      if (data.checkoutUrl) {
-        window.location.href = data.checkoutUrl
-      } else {
-        setDomainError(data.error || 'Failed to create checkout session')
-      }
-    } catch (err) {
-      setDomainError('Failed to create checkout session')
-    } finally {
-      setActionLoading(false)
-    }
-  }
-
-  const handleSetDomain = async () => {
-    setDomainError(null)
-    setDomainSuccess(null)
-    setActionLoading(true)
-
-    try {
-      const res = await authedFetch('/api/domain/set', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, domain: domain.toLowerCase().trim() }),
-      })
-      const data = await res.json()
-
-      if (res.ok) {
-        setDomainSuccess(data.message)
-        // Refresh status
-        const statusRes = await authedFetch(`/api/subscription/status?userId=${userId}`)
-        const statusData = await statusRes.json()
-        setSubscriptionStatus(statusData)
-      } else {
-        setDomainError(data.error || 'Failed to set domain')
-      }
-    } catch (err) {
-      setDomainError('Failed to set domain')
-    } finally {
-      setActionLoading(false)
-    }
-  }
-
-  const handleVerifyDomain = async () => {
-    setVerifying(true)
-    setDomainError(null)
-    setDomainSuccess(null)
-
-    try {
-      const res = await authedFetch('/api/domain/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId }),
-      })
-      const data = await res.json()
-
-      if (data.verified) {
-        setDomainSuccess('Domain verified successfully!')
-        // Refresh status
-        const statusRes = await authedFetch(`/api/subscription/status?userId=${userId}`)
-        const statusData = await statusRes.json()
-        setSubscriptionStatus(statusData)
-      } else {
-        // Use the detailed message from the API
-        setDomainError(data.message || 'Domain not yet verified. Please check your DNS settings.')
-        // Refresh status to get updated verification requirements
-        const statusRes = await authedFetch(`/api/subscription/status?userId=${userId}`)
-        const statusData = await statusRes.json()
-        setSubscriptionStatus(statusData)
-      }
-    } catch (err) {
-      setDomainError('Failed to verify domain')
-    } finally {
-      setVerifying(false)
-    }
-  }
-
-  const handleRemoveDomain = async () => {
-    if (!confirm('Are you sure you want to remove your custom domain?')) return
-
-    setActionLoading(true)
-    setDomainError(null)
-
-    try {
-      const res = await authedFetch('/api/domain/remove', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId }),
-      })
-      const data = await res.json()
-
-      if (res.ok) {
-        setDomain('')
-        setDomainSuccess('Domain removed successfully')
-        // Refresh status
-        const statusRes = await authedFetch(`/api/subscription/status?userId=${userId}`)
-        const statusData = await statusRes.json()
-        setSubscriptionStatus(statusData)
-      } else {
-        setDomainError(data.error || 'Failed to remove domain')
-      }
-    } catch (err) {
-      setDomainError('Failed to remove domain')
-    } finally {
-      setActionLoading(false)
-    }
-  }
-
-  const handleUpdateBranding = async () => {
-    setDomainError(null)
-    setDomainSuccess(null)
-    setActionLoading(true)
-
-    try {
-      const res = await authedFetch('/api/domain/branding', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, footerText }),
-      })
-      const data = await res.json()
-
-      if (res.ok) {
-        setDomainSuccess('Branding updated successfully!')
-      } else {
-        setDomainError(data.error || 'Failed to update branding')
-      }
-    } catch (err) {
-      setDomainError('Failed to update branding')
-    } finally {
-      setActionLoading(false)
-    }
-  }
-
-  if (loading) {
-    return (
-      <>
-        <SectionHeader>{t('profileSettings.customDomain')}</SectionHeader>
-        <div css={css`display: flex; justify-content: center; padding: 2rem;`}>
-          <Spinner />
-        </div>
-      </>
-    )
-  }
-
-  const hasAccess = subscriptionStatus?.hasCustomDomainAccess
-  const currentDomain = subscriptionStatus?.customDomain
-  const verification = currentDomain?.verification || []
-
-  return (
-    <>
-      <SectionHeader>{t('profileSettings.customDomain')}</SectionHeader>
-
-      {/* Subscription promo / status */}
-      {!hasAccess ? (
-        <div
-          css={css`
-            position: relative;
-            background: #DD814C;
-            background: linear-gradient(315deg, #DD814C, #BC3C00);
-            border-radius: 0.75rem;
-            padding: 1.25rem;
-            color: white;
-            margin-bottom: 1rem;
-            overflow: hidden;
-
-            &::before {
-              content: '';
-              position: absolute;
-              top: 0;
-              left: 0;
-              right: 0;
-              bottom: 0;
-              background-image: url('https://lovable.dev/_next/static/media/grain.1ccdda41.png');
-              background-size: 100px 100px;
-              background-repeat: repeat;
-              background-position: left top;
-              mix-blend-mode: overlay;
-              opacity: 0.5;
-              pointer-events: none;
-            }
-          `}
-        >
-          <div css={css`position: relative; z-index: 1;`}>
-            <h4 css={css`margin: 0 0 0.5rem 0; font-size: 1rem; font-weight: 600;`}>
-              Upgrade to Custom Domain
-            </h4>
-            <p css={css`font-size: 0.85rem; margin: 0 0 1rem 0; opacity: 0.9;`}>
-              Use your own domain (e.g., blog.yoursite.com) and customize the &quot;Made with Bublr&quot; footer text.
-            </p>
-
-            {/* Email input if not available from auth */}
-            {!emailFromAuth && (
-              <div css={css`margin-bottom: 1rem;`}>
-                <input
-                  type="email"
-                  value={userEmail}
-                  onChange={(e) => setUserEmail(e.target.value)}
-                  placeholder="Enter your email for billing"
-                  css={css`
-                    width: 100%;
-                    padding: 0.6rem 0.75rem;
-                    border: none;
-                    border-radius: 0.5rem;
-                    font-size: 0.85rem;
-                    background: rgba(255,255,255,0.9);
-                    color: #333;
-
-                    &::placeholder {
-                      color: #999;
-                    }
-
-                    &:focus {
-                      outline: none;
-                      background: white;
-                    }
-                  `}
-                />
-              </div>
-            )}
-
-            <div css={css`display: flex; align-items: center; justify-content: space-between;`}>
-              <span css={css`font-size: 1.25rem; font-weight: 700;`}>$2/month</span>
-              <button
-                onClick={handleSubscribe}
-                disabled={actionLoading || (!emailFromAuth && !userEmail.includes('@'))}
-                css={css`
-                  background: white;
-                  color: #BC3C00;
-                  border: none;
-                  padding: 0.6rem 1.25rem;
-                  border-radius: 0.5rem;
-                  font-weight: 600;
-                  font-size: 0.85rem;
-                  cursor: pointer;
-                  transition: all 0.2s ease;
-                  opacity: ${actionLoading || (!emailFromAuth && !userEmail.includes('@')) ? 0.7 : 1};
-
-                  &:hover:not(:disabled) {
-                    transform: translateY(-1px);
-                    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-                  }
-                `}
-              >
-                {actionLoading ? 'Loading...' : 'Subscribe'}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <>
-          {/* Domain input section */}
-          <div css={css`margin-bottom: 1.25rem;`}>
-            <StyledLabel htmlFor="custom-domain">Your Domain</StyledLabel>
-            <div css={css`display: flex; gap: 0.5rem; align-items: flex-start;`}>
-              <div css={css`flex: 1;`}>
-                <SmallInput
-                  id="custom-domain"
-                  type="text"
-                  value={domain}
-                  onChange={e => {
-                    setDomain(e.target.value)
-                    setDomainError(null)
-                    setDomainSuccess(null)
-                  }}
-                  placeholder="blog.yoursite.com"
-                  disabled={currentDomain?.status === 'verified'}
-                />
-              </div>
-              {currentDomain?.domain ? (
-                <div css={css`display: flex; gap: 0.25rem;`}>
-                  {currentDomain.status !== 'verified' && (
-                    <button
-                      onClick={handleVerifyDomain}
-                      disabled={verifying}
-                      css={css`
-                        background: var(--grey-5);
-                        color: var(--grey-1);
-                        border: none;
-                        padding: 0.5rem 0.75rem;
-                        border-radius: 0.5rem;
-                        font-size: 0.8rem;
-                        cursor: pointer;
-                        white-space: nowrap;
-                        opacity: ${verifying ? 0.7 : 1};
-
-                        &:hover:not(:disabled) {
-                          opacity: 0.8;
-                        }
-                      `}
-                    >
-                      {verifying ? 'Verifying...' : 'Verify'}
-                    </button>
-                  )}
-                  <button
-                    onClick={handleRemoveDomain}
-                    disabled={actionLoading}
-                    css={css`
-                      background: none;
-                      color: #dc2626;
-                      border: 1px solid #dc2626;
-                      padding: 0.5rem 0.75rem;
-                      border-radius: 0.5rem;
-                      font-size: 0.8rem;
-                      cursor: pointer;
-                      white-space: nowrap;
-
-                      &:hover {
-                        background: #fef2f2;
-                      }
-                    `}
-                  >
-                    Remove
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={handleSetDomain}
-                  disabled={actionLoading || !domain.trim()}
-                  css={css`
-                    background: var(--grey-5);
-                    color: var(--grey-1);
-                    border: none;
-                    padding: 0.5rem 0.75rem;
-                    border-radius: 0.5rem;
-                    font-size: 0.8rem;
-                    cursor: pointer;
-                    white-space: nowrap;
-                    opacity: ${actionLoading || !domain.trim() ? 0.5 : 1};
-
-                    &:hover:not(:disabled) {
-                      opacity: 0.8;
-                    }
-                  `}
-                >
-                  {actionLoading ? 'Adding...' : 'Add Domain'}
-                </button>
-              )}
-            </div>
-
-            {/* Domain status badge */}
-            {currentDomain && (
-              <div css={css`margin-top: 0.5rem; display: flex; align-items: center; gap: 0.5rem;`}>
-                <StatusBadge status={currentDomain.status} />
-                {currentDomain.status === 'verified' && (
-                  <a
-                    href={`https://${currentDomain.domain}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    css={css`
-                      font-size: 0.75rem;
-                      color: var(--grey-3);
-                      display: inline-flex;
-                      align-items: center;
-                      gap: 0.25rem;
-                      &:hover { color: var(--grey-4); }
-                    `}
-                  >
-                    Visit site <ExternalLinkIcon width={12} height={12} />
-                  </a>
-                )}
-              </div>
-            )}
-
-            {/* DNS verification instructions (from Vercel API) */}
-            {currentDomain?.status === 'pending' && verification.length > 0 && (
-              <div
-                css={css`
-                  margin-top: 1rem;
-                  background: var(--grey-1);
-                  border: 1px solid var(--grey-2);
-                  border-radius: 0.5rem;
-                  padding: 1rem;
-                  font-size: 0.8rem;
-                `}
-              >
-                <p css={css`margin: 0 0 1rem 0; font-weight: 500; color: var(--grey-4);`}>
-                  Configure your DNS settings
-                </p>
-                {verification.map((v, i) => (
-                  <div key={i} css={css`
-                    background: var(--grey-2);
-                    border-radius: 0.375rem;
-                    padding: 0.75rem;
-                    margin-bottom: 0.75rem;
-                    font-family: monospace;
-                  `}>
-                    <div css={css`display: grid; grid-template-columns: 80px 1fr; gap: 0.5rem; color: var(--grey-4);`}>
-                      <span css={css`color: var(--grey-3);`}>Type:</span>
-                      <span>{v.type}</span>
-                      <span css={css`color: var(--grey-3);`}>Name:</span>
-                      <span>{v.domain}</span>
-                      <span css={css`color: var(--grey-3);`}>Value:</span>
-                      <span css={css`word-break: break-all;`}>{v.value}</span>
-                    </div>
-                  </div>
-                ))}
-                <p css={css`margin: 0; font-size: 0.75rem; color: var(--grey-3);`}>
-                  DNS changes typically take 5-30 minutes but can take up to 48 hours. Click &quot;Verify&quot; after updating your DNS.
-                </p>
-              </div>
-            )}
-
-            {/* DNS instructions for pending domains */}
-            {currentDomain?.status === 'pending' && verification.length === 0 && (
-              <div
-                css={css`
-                  margin-top: 1rem;
-                  background: var(--grey-1);
-                  border: 1px solid var(--grey-2);
-                  border-radius: 0.5rem;
-                  padding: 1rem;
-                  font-size: 0.8rem;
-                `}
-              >
-                <p css={css`margin: 0 0 1rem 0; font-weight: 500; color: var(--grey-4);`}>
-                  Configure your DNS settings
-                </p>
-
-                {/* Check if it's a subdomain or apex domain */}
-                {currentDomain.domain.split('.').length > 2 ? (
-                  /* Subdomain instructions */
-                  <div css={css`margin-bottom: 1rem;`}>
-                    <p css={css`margin: 0 0 0.5rem 0; color: var(--grey-3); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;`}>
-                      For subdomains (e.g., blog.yoursite.com)
-                    </p>
-                    <div css={css`
-                      background: var(--grey-2);
-                      border-radius: 0.375rem;
-                      padding: 0.75rem;
-                      font-family: monospace;
-                    `}>
-                      <div css={css`display: grid; grid-template-columns: 80px 1fr; gap: 0.5rem; color: var(--grey-4);`}>
-                        <span css={css`color: var(--grey-3);`}>Type:</span>
-                        <span>CNAME</span>
-                        <span css={css`color: var(--grey-3);`}>Name:</span>
-                        <span>{currentDomain.domain.split('.')[0]}</span>
-                        <span css={css`color: var(--grey-3);`}>Value:</span>
-                        <span css={css`word-break: break-all;`}>cname.vercel-dns.com</span>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  /* Apex domain instructions */
-                  <div css={css`margin-bottom: 1rem;`}>
-                    <p css={css`margin: 0 0 0.5rem 0; color: var(--grey-3); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;`}>
-                      For apex domains (e.g., yoursite.com)
-                    </p>
-                    <div css={css`
-                      background: var(--grey-2);
-                      border-radius: 0.375rem;
-                      padding: 0.75rem;
-                      font-family: monospace;
-                    `}>
-                      <div css={css`display: grid; grid-template-columns: 80px 1fr; gap: 0.5rem; color: var(--grey-4);`}>
-                        <span css={css`color: var(--grey-3);`}>Type:</span>
-                        <span>A</span>
-                        <span css={css`color: var(--grey-3);`}>Name:</span>
-                        <span>@</span>
-                        <span css={css`color: var(--grey-3);`}>Value:</span>
-                        <span>76.76.21.21</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <div css={css`
-                  background: var(--grey-2);
-                  border-radius: 0.375rem;
-                  padding: 0.75rem;
-                  margin-bottom: 1rem;
-                `}>
-                  <p css={css`margin: 0 0 0.5rem 0; color: var(--grey-3); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;`}>
-                    Where to add this
-                  </p>
-                  <ol css={css`
-                    margin: 0;
-                    padding-left: 1.25rem;
-                    color: var(--grey-4);
-                    font-size: 0.8rem;
-                    line-height: 1.6;
-                  `}>
-                    <li>Go to your domain registrar (Namecheap, GoDaddy, Cloudflare, etc.)</li>
-                    <li>Find the DNS settings or DNS management page</li>
-                    <li>Add a new record with the values above</li>
-                    <li>Save and wait for propagation (usually 5-30 minutes)</li>
-                  </ol>
-                </div>
-
-                <p css={css`margin: 0; font-size: 0.75rem; color: var(--grey-3);`}>
-                  DNS changes typically take 5-30 minutes but can take up to 48 hours. Click &quot;Verify&quot; after updating your DNS.
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Custom branding section */}
-          <div css={css`margin-bottom: 1rem;`}>
-            <StyledLabel htmlFor="footer-text">Custom Footer Text</StyledLabel>
-            <div css={css`display: flex; gap: 0.5rem;`}>
-              <SmallInput
-                id="footer-text"
-                type="text"
-                value={footerText}
-                onChange={e => {
-                  setFooterText(e.target.value)
-                  setDomainError(null)
-                  setDomainSuccess(null)
-                }}
-                placeholder="Made with Bublr"
-                maxLength={100}
-              />
-              <button
-                onClick={handleUpdateBranding}
-                disabled={actionLoading}
-                css={css`
-                  background: var(--grey-5);
-                  color: var(--grey-1);
-                  border: none;
-                  padding: 0.5rem 0.75rem;
-                  border-radius: 0.5rem;
-                  font-size: 0.8rem;
-                  cursor: pointer;
-                  white-space: nowrap;
-                  opacity: ${actionLoading ? 0.5 : 1};
-
-                  &:hover:not(:disabled) {
-                    opacity: 0.8;
-                  }
-                `}
-              >
-                Save
-              </button>
-            </div>
-            <p css={css`font-size: 0.75rem; color: var(--grey-3); margin-top: 0.5rem;`}>
-              Replace &quot;Made with Bublr&quot; in your profile and post footers. Leave empty to hide it entirely.
-            </p>
-          </div>
-
-          {/* Newsletter Template Section */}
-          <NewsletterTemplateSection
-            userId={userId}
-            hasAccess={hasAccess}
-            currentTemplate={subscriptionStatus?.newsletterTemplate}
-            onError={setDomainError}
-            onSuccess={setDomainSuccess}
-          />
-
-          {/* Subscription info */}
-          <div css={css`
-            background: var(--grey-1);
-            border: 1px solid var(--grey-2);
-            border-radius: 0.5rem;
-            padding: 0.75rem;
-            font-size: 0.8rem;
-            color: var(--grey-4);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.5rem;
-          `}>
-            <div css={css`display: flex; align-items: center; gap: 0.5rem;`}>
-              <CheckCircledIcon css={css`color: #22c55e; flex-shrink: 0;`} />
-              <span>Subscription is active</span>
-            </div>
-            <button
-              onClick={async () => {
-                setActionLoading(true)
-                setDomainError(null)
-                try {
-                  const res = await authedFetch('/api/subscription/portal', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ userId }),
-                  })
-                  const data = await res.json()
-                  if (data.portalUrl) {
-                    window.open(data.portalUrl, '_blank')
-                  } else {
-                    setDomainError(data.error || 'Failed to open billing portal')
-                  }
-                } catch (err) {
-                  setDomainError('Failed to open billing portal')
-                } finally {
-                  setActionLoading(false)
-                }
-              }}
-              disabled={actionLoading}
-              css={css`
-                background: none;
-                color: var(--grey-3);
-                border: 1px solid var(--grey-2);
-                padding: 0.35rem 0.6rem;
-                border-radius: 0.375rem;
-                font-size: 0.75rem;
-                cursor: pointer;
-                white-space: nowrap;
-
-                &:hover:not(:disabled) {
-                  border-color: var(--grey-3);
-                  color: var(--grey-4);
-                }
-              `}
-            >
-              Manage Billing
-            </button>
-          </div>
-        </>
-      )}
-
-      {/* Error/Success messages */}
-      {domainError && (
-        <p css={css`
-          font-size: 0.8rem;
-          color: #dc2626;
-          margin-top: 0.75rem;
-          padding: 0.5rem;
-          background: #fef2f2;
-          border-radius: 0.25rem;
-        `}>
-          {domainError}
-        </p>
-      )}
-      {domainSuccess && (
-        <p css={css`
-          font-size: 0.8rem;
-          color: #166534;
-          margin-top: 0.75rem;
-          padding: 0.5rem;
-          background: #f0fdf4;
-          border-radius: 0.25rem;
-        `}>
-          {domainSuccess}
-        </p>
-      )}
-    </>
-  )
-}
-
 // Language Selector Section Component
 function LanguageSection() {
   const { language, setLanguage, t } = useI18n()
@@ -2308,7 +1507,7 @@ function Editor({ user, section }) {
     })
   }, [user])
 
-  const DEFAULT_SECTION_ORDER = ['skills', 'work', 'education', 'writing', 'gallery', 'music', 'shop', 'map', 'guestbook', 'custom']
+  const DEFAULT_SECTION_ORDER = ['skills', 'work', 'education', 'writing', 'gallery', 'music', 'podcast', 'shop', 'map', 'guestbook', 'custom']
 
   const SECTION_LABELS = {
     skills: 'Skills & Tags',
@@ -2317,6 +1516,7 @@ function Editor({ user, section }) {
     writing: 'Writing',
     gallery: 'Gallery',
     music: 'Music',
+    podcast: 'Podcast',
     shop: 'Shop',
     map: 'Map',
     guestbook: 'Guest Book',
@@ -2347,6 +1547,7 @@ function Editor({ user, section }) {
     writing: 'Before Writing',
     gallery: 'Before Gallery',
     music: 'Before Music',
+    podcast: 'Before Podcast',
     shop: 'Before Shop',
     map: 'Before Map',
     guestbook: 'Before Guest Book',
@@ -2731,35 +1932,35 @@ function Editor({ user, section }) {
       user.about !== clientUser.about ||
       user.link !== clientUser.link ||
       user.photo !== clientUser.photo ||
-      JSON.stringify(originalSocialLinks) !== JSON.stringify(clientUser.socialLinks) ||
-      JSON.stringify(originalSkills) !== JSON.stringify(clientUser.skills) ||
+      sameShape(originalSocialLinks) !== sameShape(clientUser.socialLinks) ||
+      sameShape(originalSkills) !== sameShape(clientUser.skills) ||
       originalSkillsSectionTitle !== clientUser.skillsSectionTitle ||
-      JSON.stringify(originalWorkExperience) !== JSON.stringify(clientUser.workExperience) ||
-      JSON.stringify(originalEducation) !== JSON.stringify(clientUser.education) ||
+      sameShape(originalWorkExperience) !== sameShape(clientUser.workExperience) ||
+      sameShape(originalEducation) !== sameShape(clientUser.education) ||
       originalWorkSectionTitle !== clientUser.workSectionTitle ||
       originalEducationSectionTitle !== clientUser.educationSectionTitle ||
       originalWorkStyle !== clientUser.workStyle ||
       originalEducationStyle !== clientUser.educationStyle ||
-      JSON.stringify(originalCustomSections) !== JSON.stringify(clientUser.customSections) ||
-      JSON.stringify(originalSectionOrder) !== JSON.stringify(clientUser.sectionOrder) ||
+      sameShape(originalCustomSections) !== sameShape(clientUser.customSections) ||
+      sameShape(originalSectionOrder) !== sameShape(clientUser.sectionOrder) ||
       originalGuestbookVisibility !== clientUser.guestbookVisibility ||
       originalGuestbookButtonStyle !== clientUser.guestbookButtonStyle ||
       originalNewsletterButtonText !== clientUser.newsletterButtonText ||
       originalGuestbookButtonText !== clientUser.guestbookButtonText ||
-      JSON.stringify(originalStatsVisibility) !== JSON.stringify(clientUser.statsVisibility) ||
-      JSON.stringify(originalStatsOrder) !== JSON.stringify(clientUser.statsOrder) ||
+      sameShape(originalStatsVisibility) !== sameShape(clientUser.statsVisibility) ||
+      sameShape(originalStatsOrder) !== sameShape(clientUser.statsOrder) ||
       originalStatsStyle !== clientUser.statsStyle ||
       originalStatsAlignment !== clientUser.statsAlignment ||
-      JSON.stringify(originalButtonsVisibility) !== JSON.stringify(clientUser.buttonsVisibility) ||
-      JSON.stringify(originalButtonsOrder) !== JSON.stringify(clientUser.buttonsOrder) ||
-      JSON.stringify(originalDividersVisibility) !== JSON.stringify(clientUser.dividersVisibility) ||
+      sameShape(originalButtonsVisibility) !== sameShape(clientUser.buttonsVisibility) ||
+      sameShape(originalButtonsOrder) !== sameShape(clientUser.buttonsOrder) ||
+      sameShape(originalDividersVisibility) !== sameShape(clientUser.dividersVisibility) ||
       originalBanner !== clientUser.banner ||
       originalBannerPosition !== clientUser.bannerPosition ||
       originalBannerStyle !== clientUser.bannerStyle ||
       originalBannerFade !== clientUser.bannerFade ||
       originalBannerOverlay !== clientUser.bannerOverlay ||
-      JSON.stringify(originalAvatarFrame) !== JSON.stringify(clientUser.avatarFrame) ||
-      JSON.stringify(originalFontSettings) !== JSON.stringify(clientUser.fontSettings)
+      sameShape(originalAvatarFrame) !== sameShape(clientUser.avatarFrame) ||
+      sameShape(originalFontSettings) !== sameShape(clientUser.fontSettings)
     )
   }, [user, clientUser])
 
@@ -3246,7 +2447,7 @@ function Editor({ user, section }) {
                     height: 48px;
                   `}>
                     <img
-                      src={clientUser.photo || 'https://api.dicebear.com/7.x/shapes/svg?seed=default'}
+                      src={clientUser.photo || avatarUrl(clientUser?.name || 'bublr')}
                       alt="Avatar preview"
                       css={css`
                         width: 48px;
@@ -3429,7 +2630,7 @@ function Editor({ user, section }) {
                 `}
               `}>
                 <img
-                  src={clientUser.photo || 'https://api.dicebear.com/7.x/shapes/svg?seed=default'}
+                  src={clientUser.photo || avatarUrl(clientUser?.name || 'bublr')}
                   alt="Avatar preview"
                   css={css`
                     width: 48px;
@@ -4073,7 +3274,7 @@ function Editor({ user, section }) {
                   flex-direction: column;
                   gap: 0.5rem;
                 `}>
-                  {['skills', 'work', 'education', 'writing', 'gallery', 'music', 'shop', 'map', 'custom'].map((divider) => (
+                  {['skills', 'work', 'education', 'writing', 'gallery', 'music', 'podcast', 'shop', 'map', 'custom'].map((divider) => (
                     <div
                       key={divider}
                       css={css`
@@ -4774,7 +3975,6 @@ function Editor({ user, section }) {
             </div>
           ))}
         </div>
-      </div>
       </div>{/* end customization (Typography through Layout Order) */}
 
       <div data-settings-section="advanced">
@@ -4782,8 +3982,21 @@ function Editor({ user, section }) {
       <LanguageSection />
 
       {/* Custom Domain Section */}
-      <CustomDomainSection userId={user.id} userName={user.name} />
+      <CustomDomainSettings
+        userId={user.id}
+        userName={user.name}
+        renderProExtras={({ status, onError, onSuccess }) => (
+          <NewsletterTemplateSection
+            userId={user.id}
+            hasAccess
+            currentTemplate={status?.newsletterTemplate}
+            onError={onError}
+            onSuccess={onSuccess}
+          />
+        )}
+      />
       </div>{/* end advanced (Language, Domain, Branding, Newsletter) */}
+      </div>{/* end data-settings-active: every section above shows only on its own page */}
 
       {/* API keys moved to dedicated /dashboard/settings/developer page */}
 
@@ -4810,7 +4023,7 @@ function Editor({ user, section }) {
           `}
         >
           Preview:{' '}
-          <a target="_blank" rel="noreferrer" href={`/${user.name}`}>
+          <a target="_blank" rel="noreferrer" href={`/${user.name}?v=${Date.now().toString(36)}`}>
             bublr.life/{user.name}
           </a>
         </p>
@@ -4944,7 +4157,7 @@ export function ProfileEditor({ uid, authEmail, section }) {
     )
   }
 
-  // Pass authEmail to Editor so CustomDomainSection can use it
+  // Pass authEmail to Editor (the custom domain settings use it for billing)
   return <Editor user={{ ...user, email: authEmail }} section={section} />
 }
 

@@ -2,6 +2,7 @@ import Groq from 'groq-sdk'
 import { htmlToText } from 'html-to-text'
 import { firestore } from './firebase'
 import { notifySubscribersOfPost } from './newsletter-notify'
+import { avatarUrl } from './avatar'
 
 /**
  * Publishing a post, shared by the dashboard (/api/posts/publish) and the
@@ -98,7 +99,7 @@ async function notifyFollowers(postId, post) {
     type: 'new_post',
     actorId: post.author,
     actorName: authorData.displayName || authorData.name,
-    actorPhoto: authorData.photo || `https://api.dicebear.com/7.x/initials/svg?seed=${authorData.name}`,
+    actorPhoto: authorData.photo || avatarUrl(authorData.name),
     postId,
     postTitle: post.title ? htmlToText(post.title).substring(0, 100) : 'Untitled',
     postSlug: post.slug,

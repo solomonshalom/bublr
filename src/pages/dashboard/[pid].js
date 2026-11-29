@@ -106,6 +106,12 @@ import { LoadingContainer } from '../../components/loading-container'
 import { GsapReveal } from '../../components/gsap-reveal'
 import PostContainer from '../../components/post-container'
 import VoiceInput from '../../components/voice-input'
+import dynamic from 'next/dynamic'
+
+// Podcast: the audio box in the writing column and the Podcast section in
+// Post Settings; loaded only for posts with audio (or once "Audio" is pressed)
+const EpisodeAudio = dynamic(() => import('../../components/podcast/episode-editor'), { ssr: false })
+const EpisodeSettings = dynamic(() => import('../../components/podcast/episode-editor').then(m => m.EpisodeSettings), { ssr: false })
 import { IconButton, LinkIconButton } from '../../components/button'
 import FontPicker from '../../components/font-picker'
 import SEOAnalyzer from '../../components/seo-analyzer'
@@ -547,6 +553,9 @@ function Editor({ post, onBeforeDelete }) {
   // Closed by default so the writing column is uninterrupted; user toggles
   // with ⌘B or the ⋮ icon in the top bar.
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // Podcast: /dashboard/<id>?episode=1 (from the Podcast page) opens the audio card
+  const [episodeOpen, setEpisodeOpen] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('episode') === '1')
+  const episodeAudioRef = useRef(null)
   const toggleSettings = useCallback(() => setSettingsOpen(prev => !prev), [])
   const closeSettings = useCallback(() => setSettingsOpen(false), [])
 
@@ -566,6 +575,11 @@ function Editor({ post, onBeforeDelete }) {
   const [slugValidating, setSlugValidating] = useState(false)
   const [saveStatus, setSaveStatus] = useState('saved') // 'saved', 'saving', 'unsaved'
   const [spamPopup, setSpamPopup] = useState({ isOpen: false, reason: '', category: '' })
+  // 'publish' | 'unpublish' while the request (and moderation) runs, so the switch answers at once
+  const [publishing, setPublishing] = useState(null)
+  useEffect(() => {
+    setPublishing(null)
+  }, [post.published])
   const [settingsView, setSettingsView] = useState('settings') // 'settings', 'import', or 'import-articles'
   const [selectedPlatform, setSelectedPlatform] = useState(null)
   const [importUsername, setImportUsername] = useState('')
@@ -1228,16 +1242,22 @@ function Editor({ post, onBeforeDelete }) {
                     <p css={css`font-size: 0.85rem; font-weight: 500; color: var(--grey-5); margin: 0;`}>
                       Published
                     </p>
-                    <p css={css`font-size: 0.72rem; color: var(--grey-3); margin: 0.15rem 0 0 0; line-height: 1.4;`}>
-                      {post.published
-                        ? 'Live and discoverable to readers'
-                        : 'Hidden — saved as a private draft'}
+                    <p aria-live="polite" css={css`font-size: 0.72rem; color: var(--grey-3); margin: 0.15rem 0 0 0; line-height: 1.4;`}>
+                      {publishing === 'publish'
+                        ? 'Publishing… (a quick check first)'
+                        : publishing === 'unpublish'
+                          ? 'Unpublishing…'
+                          : post.published
+                            ? 'Live and discoverable to readers'
+                            : 'Hidden — saved as a private draft'}
                     </p>
                   </div>
                   <DsSwitch
-                    checked={!!post.published}
+                    checked={publishing ? publishing === 'publish' : !!post.published}
+                    disabled={Boolean(publishing)}
                     onChange={async () => {
                       const willPublish = !post.published
+                      setPublishing(willPublish ? 'publish' : 'unpublish')
                       try {
                         const response = await authedFetch('/api/posts/publish', {
                           method: 'POST',
@@ -1246,6 +1266,7 @@ function Editor({ post, onBeforeDelete }) {
                         })
                         const result = await response.json()
                         if (result.moderated && !result.published) {
+                          setPublishing(null)
                           setSpamPopup({
                             isOpen: true,
                             reason: result.reason,
@@ -1253,10 +1274,14 @@ function Editor({ post, onBeforeDelete }) {
                           })
                         } else if (!response.ok) {
                           throw new Error(result.error?.message || result.error || 'Publish failed')
+                        } else {
+                          // The switch settles when the post's new state arrives (effect above)
+                          setTimeout(() => setPublishing(null), 4000)
                         }
                       } catch (error) {
                         // Don't flip `published` directly here: that skipped
                         // moderation. Leave the post as it was and say so.
+                        setPublishing(null)
                         console.error('Publish error:', error)
                         alert(`Couldn't ${willPublish ? 'publish' : 'unpublish'} right now. Please try again.`)
                       }
@@ -1345,6 +1370,19 @@ function Editor({ post, onBeforeDelete }) {
                 )}
               </DsTray>
             </section>
+
+            {/* Podcast — only for posts with audio */}
+            {post.audio && (
+              <EpisodeSettings
+                post={post}
+                userdata={userdata}
+                audioRef={episodeAudioRef}
+                contentHtml={clientPost.content}
+                onInsertNotes={html => {
+                  if (contentEditor) contentEditor.chain().focus('end').insertContent(html).run()
+                }}
+              />
+            )}
 
             {/* SEO Analyzer — collapsible insight into search-engine readiness */}
             <section css={css`display: flex; flex-direction: column; gap: 0.5rem;`}>
@@ -2119,7 +2157,33 @@ function Editor({ post, onBeforeDelete }) {
           }}
           disabled={!contentEditor}
         />
+
+        {!post.audio && !episodeOpen && (
+          <DsButton variant="outline" onClick={() => setEpisodeOpen(true)} title="Make this post a podcast episode, or narrate it">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
+              <rect x="3" y="14" width="4.5" height="6.5" rx="1.5" />
+              <rect x="16.5" y="14" width="4.5" height="6.5" rx="1.5" />
+            </svg>
+            Audio
+          </DsButton>
+        )}
       </div>
+
+      {(post.audio || episodeOpen) && (
+        <EpisodeAudio
+          post={post}
+          userdata={userdata}
+          contentHtml={clientPost.content}
+          audioRef={episodeAudioRef}
+          startOpen={episodeOpen}
+          onDismiss={() => setEpisodeOpen(false)}
+          onOpenSettings={() => {
+            setSettingsView('settings')
+            setSettingsOpen(true)
+          }}
+        />
+      )}
 
       <div
         css={css`

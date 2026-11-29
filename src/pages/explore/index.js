@@ -18,9 +18,13 @@ import Button from '../../components/button'
 import Header from '../../components/header'
 import Container from '../../components/container'
 import Search from '../../components/search'
-import ProfileSettingsModal from '../../components/profile-settings-modal'
+import dynamic from 'next/dynamic'
 import ThemeToggle from '../../components/theme-toggle'
-import NotificationsPanel, { NotificationsTrigger } from '../../components/notifications-panel'
+
+// Only signed-in readers can open these, so visitors never download them
+const ProfileSettingsModal = dynamic(() => import('../../components/profile-settings-modal'), { ssr: false })
+const NotificationsPanel = dynamic(() => import('../../components/notifications-panel'), { ssr: false })
+const NotificationsTrigger = dynamic(() => import('../../components/notifications-panel').then(m => m.NotificationsTrigger), { ssr: false })
 import { truncate } from '../../lib/utils'
 import { getPostByID } from '../../lib/db'
 import meta from '../../components/meta'
@@ -245,7 +249,7 @@ export default function Explore() {
       </Header>
 
       {/* Notifications Panel */}
-      <NotificationsPanel
+      {user ? <NotificationsPanel
         isOpen={isPanelOpen}
         onClose={() => {
           setIsPanelOpen(false)
@@ -256,7 +260,7 @@ export default function Explore() {
               .catch(console.error)
           }
         }}
-      />
+      /> : null}
 
       {userError ? (
         <>

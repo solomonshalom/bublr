@@ -1,6 +1,7 @@
 import Groq from 'groq-sdk'
 import firebase from '../../../lib/firebase'
 import { firestore } from '../../../lib/firebase'
+import { avatarUrl } from '../../../lib/avatar'
 
 // Only initialize Groq if API key is available
 let groq = null
@@ -265,7 +266,7 @@ export default async function handler(req, res) {
         type: 'guestbook_signature',
         actorId: null,
         actorName: sanitizedName,
-        actorPhoto: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(sanitizedName)}`,
+        actorPhoto: avatarUrl(sanitizedName),
         postId: null,
         postTitle: null,
         postSlug: null,

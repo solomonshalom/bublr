@@ -1,13 +1,13 @@
 /**
- * Profile section order. Gallery, Music, Shop and Map came later than the
- * other sections, so older saved orders don't list them all. A missing one is
- * slotted in after the block section before it in this list (Map after Shop),
- * else after Writing, else before the Guest Book. A section only shows once
- * it has content.
+ * Profile section order. Gallery, Music, Podcast, Shop and Map came later
+ * than the other sections, so older saved orders don't list them all. A
+ * missing one is slotted in after the block section before it in this list
+ * (Podcast after Music, Map after Shop), else after Writing, else before the
+ * Guest Book. A section only shows once it has content.
  */
-export const BLOCK_SECTIONS = ['gallery', 'music', 'shop', 'map']
+export const BLOCK_SECTIONS = ['gallery', 'music', 'podcast', 'shop', 'map']
 
-export const DEFAULT_SECTION_ORDER = ['skills', 'work', 'education', 'writing', 'gallery', 'music', 'shop', 'map', 'guestbook', 'custom']
+export const DEFAULT_SECTION_ORDER = ['skills', 'work', 'education', 'writing', 'gallery', 'music', 'podcast', 'shop', 'map', 'guestbook', 'custom']
 
 export function withBlockSections(order) {
   const result = Array.isArray(order) ? order.filter((s, i) => typeof s === 'string' && order.indexOf(s) === i) : []

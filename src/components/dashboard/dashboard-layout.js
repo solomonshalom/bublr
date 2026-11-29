@@ -11,6 +11,7 @@ import { tinykeys } from 'tinykeys'
 import { auth } from '../../lib/firebase'
 import { createPostForUser } from '../../lib/db'
 import { prefersReducedMotion } from '../../lib/animation-config'
+import { SCRUB_FUNCTION } from '../../lib/analytics-scrub'
 
 import DashboardSidebar from './dashboard-sidebar'
 
@@ -247,6 +248,8 @@ export default function DashboardLayout({ children, pageTitle }) {
     if (!user) return
 
     const isTyping = () => {
+      // A full-screen editor (the layout canvas) has its own keys
+      if (document.querySelector('[aria-modal="true"]')) return true
       const el = document.activeElement
       if (!el) return false
       const tag = el.tagName
@@ -312,7 +315,8 @@ export default function DashboardLayout({ children, pageTitle }) {
       <Head>
         <title>{pageTitle ? `${pageTitle} / Bublr` : 'Dashboard / Bublr'}</title>
         <meta name="robots" content="noindex, nofollow" />
-        <script defer src="https://cloud.umami.is/script.js" data-website-id="a0cdb368-20ae-4630-8949-ac57917e2ae3"></script>
+        {/* Creem sends writers back here with checkout and customer ids in the address; the scrub (defined in _document) drops them */}
+        <script defer src="https://cloud.umami.is/script.js" data-website-id="a0cdb368-20ae-4630-8949-ac57917e2ae3" data-before-send={SCRUB_FUNCTION}></script>
         <meta name="mobile-web-app-capable" content="yes" />
       </Head>
       <div css={wrapperStyle}>

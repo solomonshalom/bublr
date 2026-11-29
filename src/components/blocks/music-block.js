@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { createPortal } from 'react-dom'
 
 import { buildMusicListItems, normalizeMusic, platformSearchUrl, trackTypeLabel } from '../../lib/music'
+import CdPlayer from './cd-player'
 import HoverSlideList from './hover-slide-list'
 import { EASE, blockTokens, fadeIn } from './tokens'
 
@@ -653,12 +654,47 @@ function relativeTime(iso) {
   return days === 1 ? 'Yesterday' : `${days} days ago`
 }
 
+// Apple's 30-second preview for a pick: saved with it, or looked up once
+const previewCache = new Map()
+function musicPreview(track) {
+  if (track.previewUrl) return track.previewUrl
+  if (!track.appleUrl) return null
+  if (!previewCache.has(track.appleUrl)) {
+    previewCache.set(
+      track.appleUrl,
+      fetch(`/api/music/preview?${new URLSearchParams({ apple: track.appleUrl })}`)
+        .then(res => (res.ok ? res.json() : {}))
+        .then(data => data.previewUrl || null)
+        .catch(() => null)
+    )
+  }
+  return previewCache.get(track.appleUrl)
+}
+
 export default function MusicBlock({ music, username }) {
-  const { mode, tracks, showRecent } = useMemo(() => normalizeMusic(music), [music])
+  const { mode, tracks, showRecent, disc } = useMemo(() => normalizeMusic(music), [music])
+  const discTracks = useMemo(
+    () =>
+      tracks.map(track => ({
+        id: track.id,
+        title: track.title,
+        subtitle: [track.author, track.type === 'single' ? track.album : trackTypeLabel(track)].filter(Boolean).join(' · '),
+        art: track.image,
+        duration: 30,
+        previewUrl: track.previewUrl,
+        appleUrl: track.appleUrl,
+        href: track.appleUrl,
+        hrefLabel: 'Full track on Apple Music',
+        external: true,
+      })),
+    [tracks]
+  )
   return (
     <div css={[blockTokens, css`margin-top: 8px;`]}>
       {mode === 'spotify' ? (
         <SpotifyListening username={username} fallbackTracks={tracks} showRecent={showRecent} />
+      ) : disc.style === 'cd' && tracks.length ? (
+        <CdPlayer tracks={discTracks} getSrc={musicPreview} disc={disc} autoAdvance hint="Previews courtesy of Apple Music · spin to scrub · tap to play" />
       ) : (
         <MusicList tracks={tracks} />
       )}

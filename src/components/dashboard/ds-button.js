@@ -1,5 +1,6 @@
 /** @jsxImportSource @emotion/react */
 import { css } from '@emotion/react'
+import { forwardRef } from 'react'
 
 const baseStyle = css`
   display: inline-flex;
@@ -175,20 +176,22 @@ const variants = {
   `,
 }
 
-export default function DsButton({
+// forwardRef so callers can move focus to a button (e.g. Done in an editor)
+const DsButton = forwardRef(function DsButton({
   variant = 'default',
   size = 'default',
   type = 'button',
   href,
   children,
   ...rest
-}) {
+}, ref) {
   const composedCss = [baseStyle, sizes[size] || sizes.default, variants[variant] || variants.default]
 
   // Chord-style polymorphism: render an <a> when href is provided, button otherwise
   if (href !== undefined) {
     return (
       <a
+        ref={ref}
         href={href}
         css={[composedCss, css`text-decoration: none;`]}
         {...rest}
@@ -200,6 +203,7 @@ export default function DsButton({
 
   return (
     <button
+      ref={ref}
       type={type}
       css={composedCss}
       {...rest}
@@ -207,4 +211,6 @@ export default function DsButton({
       {children}
     </button>
   )
-}
+})
+
+export default DsButton

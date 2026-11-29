@@ -17,7 +17,9 @@ const sidebarStyle = css`
   position: fixed;
   top: 0;
   left: 0;
-  background: var(--sidebar-bg);
+  /* The tint on a solid page colour: identical beside the page on desktop,
+     and the phone drawer (which slides over the page) is no longer see-through */
+  background: linear-gradient(var(--sidebar-bg), var(--sidebar-bg)), var(--grey-1);
   border-right: 1px dashed var(--border-dashed);
   font-family: 'Inter', sans-serif;
   transition: transform 200ms ease;
@@ -73,6 +75,7 @@ const contentStyle = css`
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 1.25rem;
   padding: 1rem 0.6rem;
   overflow-y: auto;
   min-height: 0;
@@ -91,6 +94,10 @@ const bottomGroupStyle = css`
 `
 
 const hintRowStyle = css`
+  /* Keyboard hints: not on touch screens, and not when the screen is short */
+  @media (hover: none), (max-height: 760px) {
+    display: none !important;
+  }
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem 0.6rem;

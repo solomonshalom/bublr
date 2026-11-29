@@ -1,9 +1,7 @@
 /** @jsxImportSource @emotion/react */
 import { css } from '@emotion/react'
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
-import { useAuthState } from 'react-firebase-hooks/auth'
-
-import { auth, firestore } from '../../lib/firebase'
+import { useLazyAuth } from '../../lib/lazy-auth'
 import DecorationItem from './DecorationItem'
 import DecorationControls from './DecorationControls'
 import StickerLibraryModal from './StickerLibraryModal'
@@ -26,7 +24,8 @@ export default function ProfileCanvas({
   initialDecorations = [],
   children,
 }) {
-  const [currentUser, authLoading] = useAuthState(auth)
+  // Only browsers that have signed in before load Firebase to check ownership
+  const { user: currentUser, loading: authLoading } = useLazyAuth({ onlyIfSignedInBefore: true })
   const [mounted, setMounted] = useState(false)
 
   // Wait for client-side mount to avoid SSR hydration issues
@@ -163,6 +162,7 @@ export default function ProfileCanvas({
   const saveDecorations = useCallback(async (items) => {
     try {
       setSaveStatus('saving')
+      const { firestore } = await import('../../lib/firebase')
       await firestore.collection('users').doc(profileOwnerId).update({
         profileDecorations: {
           enabled: items.length > 0,

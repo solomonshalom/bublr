@@ -1,15 +1,23 @@
 # Security Policy
 
-Hi!
+Thank you for helping keep Bublr and the people who use it safe.
 
-This is a good place to start if you have found any vulnerability issues associated w/ Bublr or it's packages (weapons 🗡️) and want to either report it / fix it through a `PR`. Currently, we only have one massive
-security issue, this can be found [here](https://github.com/solomonshalom/Bublr/issues/4) or if your feeling on not taking short-cuts, it's avaibale in the issues tab.
+## Reporting a vulnerability
 
-## Reporting a Vulnerability
+Email **[solomon@bublr.life](mailto:solomon@bublr.life)** with "Security" in the subject. Please **don't open a public
+issue or pull request** for a vulnerability until it has been fixed, because that tells everyone how to use it.
 
-If you found a vulnerability, be it low or high, please open a issue w/ the label `security` or if you found a vulnerability but also know how to fix it, please open a `PR` w/ the `security-fix` label.
-If you have found a vulnerability that is far-greater than that is expected, please report it directly to me [at] [solomon@bublr.life](solomon@bublr.life)
+Include what you found, where, the steps to reproduce it and what someone could do with it. We'll acknowledge your
+report, keep you updated while we work on it, and credit you when it's fixed if you'd like.
 
-      button:hover {
-        color: #402745;
-      }
+## Testing in good faith
+
+We won't take legal action against research that follows these rules:
+
+- test only with accounts and data that are yours;
+- don't read, change, copy or delete other people's data (if you come across some, stop and tell us);
+- don't disrupt the service: no denial of service, spam or automated bulk requests;
+- give us a reasonable time to fix the problem before you talk about it.
+
+This covers bublr.life and the code in this repository. It doesn't cover the services Bublr relies on (such as
+Firebase, Vercel, Cloudinary, Resend, Creem or Stripe), which have their own programmes. There is no paid bounty.

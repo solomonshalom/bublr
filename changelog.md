@@ -253,3 +253,97 @@ Bublr is meant to be a tiny home for anyone on the internet. A home has more in 
 - An order is recorded when the buyer comes back from paying. If they close the tab on the payment page, you're still paid and see it in Stripe or Creem, but it won't show in Bublr's order list.
 - A shop holds up to 200 products.
 - The Firestore rules and the Explore spam clean-up are still open (see the comeback release).
+
+# Make Yourself at Home - Update (29th November'26)
+Bublr is a home on the internet for anyone, and that should be true for a five-year-old and for their grandparent. This update is about getting in, making the place yours, and having it open instantly. Before building, we read what people told us after earlier launches: they couldn't tell how to start, a new home's address was a random string of letters, the buttons at the top were hard to spot, and they wanted to know what's public and what isn't. Then six testers (a five-year-old with a parent, an eight-year-old, a 72-year-old on an iPad, a 78-year-old at 200% zoom, a phone-only user and a speed auditor) tried everything, and we fixed what tripped them up.
+
+## Added
+- **A welcome that builds your home with you.** New sign-ups go through a few quick screens, one question each, with Enter to move on and Skip on every screen. Pick your name and a real address (*bublr.life/your-name*, checked as you type, with a free one suggested if yours is taken), pick a face, pick what you want in your home (writing, newsletter, photos, music, podcast, shop, map, guest book), then pick a look. It ends on your address, a Copy link button, and the next steps for what you picked. Your answers survive a reload.
+- **Layouts.** *Settings → Layout & Theme.* Keep the classic **One page**, or switch to **Tabs** (your name on top, a tab for each thing), **Sidebar** (you and a menu on the left) or **Free-flow**. You can mix two: **Sidebar + Tabs**, or a Free-flow canvas with a **Tabs card** on it.
+- **Free-flow canvas.** Put every part of your home anywhere, draw on it, stick sticky notes, handwritten notes and stickers. Every tool has a word next to its picture. Anything you can drag you can also move with buttons or the arrow keys, and Undo brings back whatever you took off. On phones it stacks neatly in reading order, or shrinks whole if you prefer.
+- **Themes.** Nine looks for your home, from Bublr's own to Paper, Marigold, Oxblood, Midnight, Ember, Sky, Bubblegum and Meadow (borrowed from 1PM Workout), plus a look for your dashboard that only you see.
+- **The home page says what you can do here.** "A home on the internet for anyone to…" ends with a phrase that changes (*start a newsletter!*, *open a little shop!*, *start a podcast!*…), in an italic serif.
+- **Friendly faces.** New homes, and anyone without a photo, get a cheerful cartoon face.
+- **Your address, always at hand.** The dashboard shows *bublr.life/you* with Copy and Share buttons, and your own home has an *Edit my home* button back to the dashboard.
+- **Undo in the gallery.** Deleting an album or a photo shows an Undo button.
+
+## Changed
+- **Much faster.** The home page loads about 70% less code and profiles about 60% less. Visitors who never signed in don't download the sign-in system at all. Profiles and the home page are served from the edge. Photos are fetched at the size they're shown, in modern formats, instead of at their full upload size. Fonts no longer hold the page blank while they load, and the database connection no longer forces its slowest mode on everyone.
+- **The "We're back" banner** replaces "Back by Dec 10th", and it no longer shows on writers' own pages.
+- **The home page fits any screen.** The walking crowd never covers the buttons, on short laptop windows or small phones.
+- **Homes without a real address** get a nudge on the dashboard to pick one.
+- **Tests.** New tests cover layouts, canvases, themes, usernames, faces, image sizes and the trimmed profile data.
+
+## Fixed
+- **Customization no longer says "Unsaved" forever** after it has saved (it compared your edits with the saved copy in a different key order).
+- **Faces for subscribers and guest-book signers** no longer send their email address to the avatar service.
+- **The "Get Started" button** no longer runs off the edge of small phones.
+- **The phone dashboard drawer** is no longer see-through.
+
+## Known issues
+- On phones, drawings and stickers are hidden when a Free-flow canvas stacks; "Shrink the canvas" keeps them but makes text small.
+- An edited profile can take up to a minute to show its changes to visitors (links from your dashboard always show the latest).
+
+# On Air - Update (29th November'26)
+Your home can now have a podcast, and every episode is a post: its page, its show notes, its email to your subscribers. It works the way Substack's podcasts do, and then goes further where podcasters and listeners told us they're let down: chapters, a transcript you can read and search, a player that never loses your place, honest download numbers, and a show you can take with you. We also brought over the spinning CD from JABP, so your Podcast and Music sections can be a disc your visitors play by hand.
+
+## Added
+- **Podcast episodes.** Press *Audio* in the editor and upload a file, record, or link audio hosted elsewhere. The post becomes an episode: it plays on its page, goes out in your podcast feed and to your subscribers with a Listen button. Keep it out of the feed and it's simply a narrated post.
+- **Read your post aloud.** *Record → Read my post* shows your post a paragraph at a time. Fluff a line? Press R and read just that paragraph again. Your headings become chapters and your text becomes the transcript, already timed.
+- **Transcripts.** One button makes one (in any language), or upload a VTT, SRT or text file and edit it, with speaker names. It's readable and searchable under the show notes, follows along while the episode plays, and goes to Apple Podcasts, Pocket Casts and other apps.
+- **Chapters.** From the timestamps in your show notes, from the transcript, or by hand. They show on the episode page and in Apple Podcasts, Spotify and other apps, in place of the ones apps guess.
+- **A player made for listening.** Pick up where you left off, 0.8× to 3× speed (remembered per show), a sleep timer, skip 15 and 30 seconds, lock-screen controls, a small player that follows you down the page, and "Share from 12:34" links. Timestamps in show notes play from that moment.
+- **Your podcast feed**, ready for Apple Podcasts, Spotify, YouTube Music, Amazon Music and every other app, with a checklist of what Apple needs and the steps for each. Followers can add the show to their app in one tap.
+- **Listens.** Downloads and plays per episode and per app, over 7, 30 or 90 days, counted the way podcast measurement guidelines ask (bots and app pre-checks don't count) without keeping anyone's IP address. Download them as CSV, or turn on OP3 for numbers anyone can check.
+- **Bring your show over.** Paste your current feed and every episode comes over as a post with its notes, date, transcript and chapters links, keeping its ID so podcast apps don't list it twice. Nobody gets emailed about old episodes. Moving away later works the same way: a redirect and a download of everything.
+- **Guests, seasons, trailers and bonus episodes**, explicit per episode, episode artwork, a support link, and series-style shows that play oldest first.
+- **The CD.** *Settings → Podcast* and *Settings → Music*: show the section as a disc. Spin it to move through, hold it to stop it, tap to play; faster spins go further and a flick carries on. Print the episode's or album's art on it, use a silver CD, or upload your own. Play buttons underneath are optional. Music plays Apple's 30-second previews, with a link to the full song.
+
+## Changed
+- **The post editor's Published switch** answers straight away and says "Publishing…" while it checks your post.
+
+## Known issues
+- Episodes can't be scheduled yet, and there are no paid or subscriber-only episodes.
+- Bublr makes transcripts for audio uploaded to Bublr; for audio hosted elsewhere, upload a transcript file.
+- Audio over 100 MB needs a bigger Cloudinary plan, so export long episodes as MP3.
+
+# Fine Print (29th November'26)
+The Terms and the Privacy Policy are rewritten to match what Bublr actually does now, in plain words.
+
+## Changed
+- **Terms of Service** cover what you own, what isn't allowed, how to report something and how fast we answer, copyright complaints, newsletters, shops, paid plans, renewal and refunds, and your age.
+- **Privacy Policy** names every service that receives data and why, what is public, what AI features send, what stays in your browser, what deleting your account removes and what it doesn't, and your rights.
+- **Security reports** now go to us privately by email instead of a public issue.
+
+## Fixed
+- **"Last updated"** showed today's date on every visit. It now shows when the page last changed.
+- **Private draft links and shop checkout ids** are no longer recorded in visit statistics.
+
+# Your Own Address - Update (29th November'26)
+Custom domains, done properly. Your home and your posts live at your domain with nothing of Bublr's in the way. Connecting a domain tells you exactly what to change at your DNS provider, and keeps checking until it works.
+
+## Added
+- **Posts at your domain.** yourdomain.com/your-post, not yourdomain.com/you/your-post. Old links still work and move to the short address.
+- **Your feed, sitemap and robots.txt at your domain**, so search engines index yourdomain.com and feed readers find /feed.xml. Your podcast feed is at /podcast.xml there too.
+- **www and the bare domain both work.** Connect example.com and www.example.com sends its visitors to it (or the other way round), with nothing extra to set up at Bublr.
+- **A DNS check that tells you what's wrong.** Each record says what we found ("it points to your old host", "Cloudflare's proxy is on", "your provider added your domain to the end of the value", "an IPv6 record is in the way") and how to fix it. About 30 DNS providers are recognised, with their steps and a link straight to their DNS page. Records are read from your domain's own nameservers, so a change shows up within a minute.
+- **It checks for you.** While a domain isn't live, Settings checks again every 15 seconds and shows when HTTPS is ready. A domain whose DNS already works goes live the first time someone visits it.
+- **Switch domains in one go.** The old one keeps working until the new one is added, then lets go.
+- **Your domain can only ever be yours.** Along with the usual records you add one TXT record that only your account can use, so nobody else can connect your domain, even if they get to it first. If another Bublr account has it, that same record moves it to you.
+
+## Changed
+- **Your domain shows only your pages.** Other writers' homes and Bublr's own pages no longer open on it; /dashboard and the like take you to bublr.life.
+- **When a subscription ends**, your domain sends visitors to the same page on bublr.life/you instead of Bublr's home page, and comes back as soon as you subscribe again.
+- **Your domain is the address search engines see.** Pages on your domain name it as their canonical address, and so does your bublr.life home.
+- **A page that doesn't exist** on your domain says so in your name, with a link to your home.
+
+## Fixed
+- **Settings could show your current DNS records** as the ones to add (for a domain on an old host, it told you to keep pointing there).
+- **Adding a domain again** after a failed try no longer errors.
+- **Feed descriptions** read "300" for posts without an excerpt.
+- **A domain can only be attached through Bublr's own checks.** Editing account data by hand no longer routes someone else's domain to you.
+
+## Known issues
+- One domain (plus its www twin) per home.
+- Bublr's hosting doesn't serve IPv6, so an AAAA record on your domain has to go.
+- Domains connected before today keep working, but need the new TXT record by 1 January 2027. Settings shows it.

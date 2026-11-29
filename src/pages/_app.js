@@ -8,10 +8,24 @@ import { I18nProvider } from '../lib/i18n'
 import { SmoothScrollProvider } from '../components/smooth-scroll'
 import { PageTransition } from '../components/page-transition'
 import ComebackBanner from '../components/comeback-banner'
+import PaletteStyles from '../components/palette-styles'
+import { useEffect, useState } from 'react'
+import { applyPalette, paletteApplies, readPalette } from '../lib/palette'
+import { getProfileTheme, themeFontHref } from '../lib/profile-themes'
+import { useStylesheet } from '../lib/use-stylesheet'
 
 const App = ({ Component, pageProps }) => {
   const getLayout = Component.getLayout || ((page) => page)
   const router = useRouter()
+
+  // The dashboard's look (Settings → Layout & Theme), only on app pages
+  const [paletteFont, setPaletteFont] = useState(null)
+  useStylesheet(paletteFont)
+  useEffect(() => {
+    const id = readPalette()
+    applyPalette(id, router.pathname)
+    setPaletteFont(paletteApplies(router.pathname) ? themeFontHref(getProfileTheme(id)) : null)
+  }, [router.pathname])
 
   // The "we're making a comeback" banner rides on top of the public site only:
   // the dashboard has its own fixed chrome, /comeback is where the banner points,
@@ -19,9 +33,14 @@ const App = ({ Component, pageProps }) => {
   const onCustomDomain = Boolean(
     pageProps?.customDomainUser || pageProps?.user?.isCustomDomain || pageProps?.onCustomDomain
   )
+  // Writers' own pages (homes, posts, shared drafts, shop items) are theirs,
+  // not a place for Bublr's news
+  const onWritersPage = /^\/(\[username\]|draft|shop)(\/|$)/.test(router.pathname)
   const showComebackBanner =
     !router.pathname.startsWith('/dashboard') &&
     router.pathname !== '/comeback' &&
+    router.pathname !== '/onboarding' &&
+    !onWritersPage &&
     !onCustomDomain
 
   return (
@@ -338,6 +357,7 @@ const App = ({ Component, pageProps }) => {
           }
         `}
       />
+      <PaletteStyles />
       <IdProvider>
         <I18nProvider>
           <ThemeProvider defaultTheme="system" attribute="data-theme" enableSystem={true} storageKey="theme" disableTransitionOnChange>

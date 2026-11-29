@@ -271,12 +271,17 @@ const ctaButtonStyles = css`
     display: block;
     padding: 8px 0;
     width: 21.5em;
+
+    /* Small phones: fit the page column instead of spilling past the screen */
+    @media (max-width: 420px) {
+      width: calc(85vw - 56px);
+    }
   }
 
   &:focus-visible,
   &:hover {
     .arrow {
-      width: 351px;
+      width: calc(100% - 4px);
     }
   }
 

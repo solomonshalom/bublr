@@ -1,5 +1,11 @@
 import { Resend } from 'resend'
 import { unsubscribeUrl as buildUnsubscribeUrl, confirmUrl as buildConfirmUrl } from './unsubscribe-token'
+import {
+  newPostEmailHtml as generateNewPostEmailHTML,
+  confirmationEmailHtml,
+  subscriptionEmailHtml,
+  shopOrderEmailHtml,
+} from './email-templates'
 
 // Initialize Resend with API key
 // Created on first use. Building it at import threw "Missing API key" and
@@ -116,110 +122,9 @@ Unsubscribe: ${unsubscribeUrl}
 }
 
 /**
- * Generate the HTML email template for new post notifications
- */
-function generateNewPostEmailHTML({ authorName, authorPhoto, postTitle, postExcerpt, postContent, postUrl, postColor, unsubscribeUrl }) {
-  // Clean HTML content for email (basic sanitization)
-  const cleanExcerpt = postExcerpt
-    ? postExcerpt.replace(/<[^>]*>/g, '').substring(0, 300)
-    : ''
-
-  const cleanContent = postContent
-    ? postContent.replace(/<[^>]*>/g, '').substring(0, 500)
-    : ''
-
-  return `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>New post from ${authorName}</title>
-</head>
-<body style="margin: 0; padding: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 1.6; color: #2e2e2e; background-color: #f5f5f5;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f5f5; padding: 40px 20px;">
-    <tr>
-      <td align="center">
-        <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 520px; background-color: #ffffff; border-radius: 8px; overflow: hidden;">
-          <!-- Color bar -->
-          <tr>
-            <td style="height: 4px; background-color: ${postColor || '#4D96FF'};"></td>
-          </tr>
-
-          <!-- Content -->
-          <tr>
-            <td style="padding: 32px;">
-              <!-- Author info -->
-              <table cellpadding="0" cellspacing="0" style="margin-bottom: 24px;">
-                <tr>
-                  <td style="width: 40px; vertical-align: middle;">
-                    <img src="${authorPhoto}" alt="${authorName}" width="40" height="40" style="border-radius: 50%; display: block;">
-                  </td>
-                  <td style="padding-left: 12px; vertical-align: middle;">
-                    <span style="font-weight: 500; color: #2e2e2e;">${authorName}</span>
-                    <span style="color: #6f6f6f;"> published a new post</span>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- Post title -->
-              <h1 style="margin: 0 0 16px 0; font-size: 20px; font-weight: 500; color: #2e2e2e; line-height: 1.3;">
-                <a href="${postUrl}" style="color: inherit; text-decoration: none;">${postTitle}</a>
-              </h1>
-
-              <!-- Excerpt/Preview -->
-              ${cleanExcerpt ? `
-              <p style="margin: 0 0 20px 0; color: #6f6f6f; font-size: 14px; line-height: 1.6;">
-                ${cleanExcerpt}${cleanExcerpt.length >= 300 ? '...' : ''}
-              </p>
-              ` : ''}
-
-              <!-- Content preview -->
-              <p style="margin: 0 0 24px 0; color: #6f6f6f; font-size: 14px; line-height: 1.7;">
-                ${cleanContent}${cleanContent.length >= 500 ? '...' : ''}
-              </p>
-
-              <!-- CTA Button -->
-              <table cellpadding="0" cellspacing="0" style="margin-bottom: 32px;">
-                <tr>
-                  <td style="background-color: #2e2e2e; border-radius: 6px;">
-                    <a href="${postUrl}" style="display: inline-block; padding: 12px 24px; color: #ffffff; text-decoration: none; font-weight: 500; font-size: 14px;">
-                      Read Full Post
-                    </a>
-                  </td>
-                </tr>
-              </table>
-
-              <!-- Footer -->
-              <table width="100%" cellpadding="0" cellspacing="0" style="border-top: 1px solid #e5e5e5; padding-top: 24px;">
-                <tr>
-                  <td>
-                    <p style="margin: 0 0 8px 0; font-size: 12px; color: #9a9a9a;">
-                      You're receiving this because you subscribed to ${authorName}'s newsletter on Bublr.
-                    </p>
-                    <p style="margin: 0; font-size: 12px;">
-                      <a href="${unsubscribeUrl}" style="color: #6f6f6f; text-decoration: underline;">Unsubscribe</a>
-                      <span style="color: #c7c7c7; margin: 0 8px;">|</span>
-                      <a href="https://bublr.life" style="color: #6f6f6f; text-decoration: underline;">Visit Bublr</a>
-                    </p>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-`
-}
-
-/**
  * Generate plain text version of the email
  */
-function generateNewPostEmailText({ authorName, postTitle, postExcerpt, postContent, postUrl, unsubscribeUrl }) {
+function generateNewPostEmailText({ authorName, postTitle, postExcerpt, postContent, postUrl, unsubscribeUrl, actionText = 'published a new post', textCta = 'Read the full post' }) {
   const cleanExcerpt = postExcerpt
     ? postExcerpt.replace(/<[^>]*>/g, '').substring(0, 300)
     : ''
@@ -229,13 +134,13 @@ function generateNewPostEmailText({ authorName, postTitle, postExcerpt, postCont
     : ''
 
   return `
-${authorName} published a new post
+${authorName} ${actionText}
 
 ${postTitle}
 
 ${cleanExcerpt || cleanContent}
 
-Read the full post: ${postUrl}
+${textCta}: ${postUrl}
 
 ---
 You're receiving this because you subscribed to ${authorName}'s newsletter on Bublr.
@@ -352,6 +257,8 @@ export async function sendBatchNotifications({
   postSlug,
   postColor,
   customTemplate,
+  // A podcast episode: { duration } (seconds). Changes the wording and the button.
+  episode = null,
 }) {
   if (!process.env.RESEND_API_KEY) {
     console.error('RESEND_API_KEY not configured')
@@ -361,6 +268,15 @@ export async function sendBatchNotifications({
   if (!subscribers || subscribers.length === 0) {
     return { success: true, sent: 0 }
   }
+
+  const minutes = episode ? Math.max(1, Math.round((Number(episode.duration) || 0) / 60)) : 0
+  const episodeWords = episode
+    ? {
+        actionText: 'published a new episode',
+        ctaLabel: episode.duration ? `▶&nbsp; Listen · ${minutes} min` : '▶&nbsp; Listen',
+        textCta: 'Listen',
+      }
+    : {}
 
   const postUrl = `https://bublr.life/${authorUsername}/${postSlug}`
 
@@ -389,6 +305,7 @@ export async function sendBatchNotifications({
         postUrl,
         postColor,
         unsubscribeUrl,
+        ...episodeWords,
       }
 
       // Use custom template if provided, otherwise use default
@@ -408,7 +325,7 @@ export async function sendBatchNotifications({
         const { error } = await resend().emails.send({
           from: FROM_EMAIL,
           to: email,
-          subject: `New post from ${authorName}: ${cleanTitle}`,
+          subject: `${episode ? 'New episode' : 'New post'} from ${authorName}: ${cleanTitle}`,
           html: htmlContent,
           text: textContent,
           headers: { 'List-Unsubscribe': `<${unsubscribeUrl}>` },
@@ -442,9 +359,6 @@ export async function sendBatchNotifications({
   }
 }
 
-const escHtml = v =>
-  String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-
 /**
  * Ask a new newsletter sign-up to confirm their address. Nothing is sent to
  * them until they press the button, so nobody can be signed up by a stranger.
@@ -455,17 +369,7 @@ export async function sendConfirmationEmail({ subscriberEmail, authorName, autho
   }
   const url = buildConfirmUrl(subscriberEmail, authorUsername)
   const name = authorName || authorUsername
-  const html = `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Confirm your subscription</title></head>
-<body style="margin: 0; padding: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 1.6; color: #2e2e2e; background-color: #f5f5f5;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f5f5; padding: 40px 20px;"><tr><td align="center">
-    <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 480px; background-color: #ffffff; border-radius: 8px;"><tr><td style="padding: 32px; text-align: center;">
-      <h1 style="margin: 0 0 16px 0; font-size: 20px; font-weight: 500;">Confirm your subscription</h1>
-      <p style="margin: 0 0 24px 0; color: #6f6f6f;">Press the button to get an email whenever ${escHtml(name)} publishes a new post on Bublr. If this wasn't you, ignore this email and nothing will happen.</p>
-      <a href="${url}" style="display: inline-block; padding: 12px 24px; background-color: #2e2e2e; color: #ffffff; text-decoration: none; font-weight: 500; font-size: 14px; border-radius: 6px;">Confirm subscription</a>
-    </td></tr></table>
-  </td></tr></table>
-</body></html>`
+  const html = confirmationEmailHtml({ name, url })
   const text = `Confirm your subscription\n\nOpen this link to get an email whenever ${name} publishes a new post on Bublr:\n${url}\n\nIf this wasn't you, ignore this email and nothing will happen.\n`
   try {
     const { error } = await resend().emails.send({
@@ -501,7 +405,6 @@ export async function sendSubscriptionEmail({ userEmail, userName, type, periodE
   }
 
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://bublr.life'
-  const logoUrl = `${baseUrl}/images/logo.png`
 
   let subject, heading, message, ctaText, ctaUrl
 
@@ -536,8 +439,7 @@ export async function sendSubscriptionEmail({ userEmail, userName, type, periodE
       return { success: false, error: 'Invalid email type' }
   }
 
-  const html = generateSubscriptionEmailHTML({
-    logoUrl,
+  const html = subscriptionEmailHtml({
     heading,
     userName,
     message,
@@ -575,77 +477,6 @@ export async function sendSubscriptionEmail({ userEmail, userName, type, periodE
 }
 
 /**
- * Generate HTML email template for subscription status emails
- */
-function generateSubscriptionEmailHTML({ logoUrl, heading, userName, message, ctaText, ctaUrl, baseUrl }) {
-  return `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${heading}</title>
-</head>
-<body style="margin: 0; padding: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 1.6; color: #2e2e2e; background-color: #f5f5f5;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f5f5; padding: 40px 20px;">
-    <tr>
-      <td align="center">
-        <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 480px; background-color: #ffffff; border-radius: 8px; overflow: hidden;">
-          <!-- Logo -->
-          <tr>
-            <td style="padding: 32px 32px 24px 32px; text-align: center;">
-              <img src="${logoUrl}" alt="Bublr" height="48" style="height: 48px;">
-            </td>
-          </tr>
-
-          <!-- Content -->
-          <tr>
-            <td style="padding: 0 32px 32px 32px;">
-              <h1 style="margin: 0 0 16px 0; font-size: 20px; font-weight: 500; color: #2e2e2e; text-align: center;">
-                ${heading}
-              </h1>
-
-              <p style="margin: 0 0 8px 0; color: #6f6f6f; text-align: center;">
-                Hi${userName ? ` ${userName}` : ''},
-              </p>
-
-              <p style="margin: 0 0 24px 0; color: #6f6f6f; text-align: center;">
-                ${message}
-              </p>
-
-              <!-- CTA Button -->
-              <table width="100%" cellpadding="0" cellspacing="0">
-                <tr>
-                  <td align="center">
-                    <a href="${ctaUrl}" style="display: inline-block; padding: 12px 24px; background-color: #2e2e2e; color: #ffffff; text-decoration: none; font-weight: 500; font-size: 14px; border-radius: 6px;">
-                      ${ctaText}
-                    </a>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
-          <!-- Footer -->
-          <tr>
-            <td style="padding: 24px 32px; border-top: 1px solid #e5e5e5;">
-              <p style="margin: 0; font-size: 12px; color: #9a9a9a; text-align: center;">
-                <a href="${baseUrl}" style="color: #6f6f6f; text-decoration: underline;">Bublr</a>
-                <span style="color: #c7c7c7; margin: 0 8px;">·</span>
-                A minimal writing platform
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-`
-}
-
-/**
  * Generate plain text email for subscription status emails
  */
 function generateSubscriptionEmailText({ heading, userName, message, ctaUrl }) {
@@ -663,9 +494,6 @@ Bublr - A minimal writing platform
 https://bublr.life
 `
 }
-
-const escapeHtml = value =>
-  String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
 function formatOrderAmount(amount, currency) {
   if (!Number.isFinite(amount)) return ''
@@ -703,13 +531,7 @@ export async function sendShopOrderEmail({ writerEmail, writerName, order, buyer
     ['Payment', `${provider} · ${order.checkoutId}`],
   ].filter(Boolean)
 
-  const html = `<!DOCTYPE html><html><body style="margin:0;padding:32px 16px;background:#fcfcfc;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;color:#171717;">
-<table role="presentation" width="100%" style="max-width:520px;margin:0 auto;border-collapse:collapse;">
-<tr><td style="font-size:18px;font-weight:500;padding-bottom:8px;">You made a sale</td></tr>
-<tr><td style="font-size:14px;color:#6f6f6f;padding-bottom:20px;">Hi${writerName ? ` ${escapeHtml(writerName)}` : ''}, someone bought from your Bublr shop. The payment went straight to your ${provider} account.</td></tr>
-${rows.map(([k, v]) => `<tr><td style="font-size:14px;padding:6px 0;border-top:1px solid #eee;"><span style="color:#6f6f6f;display:inline-block;width:80px;">${escapeHtml(k)}</span>${escapeHtml(v)}</td></tr>`).join('\n')}
-<tr><td style="padding-top:24px;"><a href="${baseUrl}/dashboard/settings/shop" style="font-size:14px;color:#171717;">See all orders</a></td></tr>
-</table></body></html>`
+  const html = shopOrderEmailHtml({ writerName, provider, rows, ordersUrl: `${baseUrl}/dashboard/settings/shop`, baseUrl })
   const text = `You made a sale\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\nAll orders: ${baseUrl}/dashboard/settings/shop`
 
   try {

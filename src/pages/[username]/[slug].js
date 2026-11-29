@@ -1,6 +1,8 @@
 /** @jsxImportSource @emotion/react */
 import Link from 'next/link'
 import Head from 'next/head'
+import dynamic from 'next/dynamic'
+import { useRouter } from 'next/router'
 import { css } from '@emotion/react'
 import { safeJsonLd } from '../../lib/escape'
 import { toPostAuthor, toPostNewsletter, toPublicPost } from '../../lib/public-user'
@@ -25,6 +27,13 @@ import {
   generateFAQSchema
 } from '../../lib/seo-utils'
 import { sanitizeFontFamily } from '../../lib/fonts'
+import { parseTimestamp, humanDuration } from '../../lib/podcast'
+import { episodePageProps, episodeSchema } from '../../lib/podcast-page'
+import { audioIsTrusted } from '../../lib/podcast-trust'
+import { liveSite } from '../../lib/custom-domains-server'
+
+// Only episodes (posts with audio) load the player
+const EpisodeExperience = dynamic(() => import('../../components/podcast/episode-experience'))
 
 // Static Organization schema for posts (defined at module level for SSR compatibility)
 const organizationSchema = {
@@ -306,9 +315,12 @@ function AddToReadingListButton({ uid, pid }) {
   )
 }
 
-export default function Post({ post, seo, fontSettings, customFonts, newsletter }) {
+export default function Post({ post, seo, fontSettings, customFonts, newsletter, podcast = null, site = null }) {
   const [user, _loading, _error] = useAuthState(auth)
   const [userInfo, setUserInfo] = useState(null)
+  const router = useRouter()
+  // A shared moment: /<name>/<slug>?t=754 (or 12:34) starts the episode there
+  const startAt = podcast && router.isReady ? parseTimestamp(router.query.t) : 0
 
   // Fetch current user info for notifications
   useEffect(() => {
@@ -350,7 +362,7 @@ export default function Post({ post, seo, fontSettings, customFonts, newsletter 
         {/* Canonical URL */}
         <link rel="canonical" href={seo.canonicalUrl} />
         {/* Let feed readers find the writer's RSS from any of their posts */}
-        <link rel="alternate" type="application/rss+xml" title={`${post.author.displayName}'s RSS Feed`} href={`${SITE_URL}/${post.author.name}/feed.xml`} />
+        <link rel="alternate" type="application/rss+xml" title={`${post.author.displayName}'s RSS Feed`} href={site ? `${site.origin}/feed.xml` : `${SITE_URL}/${post.author.name}/feed.xml`} />
 
         {/* Preload fonts for better LCP */}
         <link
@@ -378,6 +390,18 @@ export default function Post({ post, seo, fontSettings, customFonts, newsletter 
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd(seo.blogPostingSchema) }}
         />
+
+        {seo.episodeSchema && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: safeJsonLd(seo.episodeSchema) }}
+          />
+        )}
+        {podcast && <meta property="og:audio" content={`${SITE_URL}${podcast.episode.src}`} />}
+        {podcast && <meta property="og:audio:type" content="audio/mpeg" />}
+        {podcast?.show.feedUrl && (
+          <link rel="alternate" type="application/rss+xml" title={`${podcast.show.title} (podcast)`} href={podcast.show.feedUrl} />
+        )}
 
         {/* Breadcrumb structured data for navigation */}
         <script
@@ -449,7 +473,7 @@ export default function Post({ post, seo, fontSettings, customFonts, newsletter 
           />
           <p>
             <span itemProp="author" itemScope itemType="https://schema.org/Person">
-              <Link href={`/${post.author.name}`}>
+              <Link href={site?.profileHref || `/${post.author.name}`}>
                 <a
                   itemProp="url"
                   style={{
@@ -463,22 +487,45 @@ export default function Post({ post, seo, fontSettings, customFonts, newsletter 
               </Link>
             </span>{' '}
             / <time itemProp="datePublished" dateTime={seo.publishedTime}>{formattedDate}</time>
-            {' '} / {seo.readingTime} min read
+            {' '} / {podcast && podcast.episode.duration ? `${humanDuration(podcast.episode.duration)} listen` : `${seo.readingTime} min read`}
           </p>
           <meta itemProp="dateModified" content={seo.modifiedTime} />
         </div>
 
-        <PostContainer
-          itemProp="articleBody"
-          textDirection={post.textDirection || 'auto'}
-          fontSettings={fontSettings}
-          dangerouslySetInnerHTML={{
-            __html: sanitizePostHtml(post.content),
-          }}
-          css={css`
-            margin-bottom: 2rem;
-          `}
-        />
+        {podcast ? (
+          <EpisodeExperience
+            episode={podcast.episode}
+            show={podcast.show}
+            author={post.author.displayName}
+            pageUrl={seo.canonicalUrl}
+            startAt={startAt}
+            transcript={podcast.transcript}
+          >
+            <PostContainer
+              itemProp="articleBody"
+              textDirection={post.textDirection || 'auto'}
+              fontSettings={fontSettings}
+              dangerouslySetInnerHTML={{
+                __html: sanitizePostHtml(post.content),
+              }}
+              css={css`
+                margin-bottom: 2rem;
+              `}
+            />
+          </EpisodeExperience>
+        ) : (
+          <PostContainer
+            itemProp="articleBody"
+            textDirection={post.textDirection || 'auto'}
+            fontSettings={fontSettings}
+            dangerouslySetInnerHTML={{
+              __html: sanitizePostHtml(post.content),
+            }}
+            css={css`
+              margin-bottom: 2rem;
+            `}
+          />
+        )}
       </article>
 
       {/* Readers mostly arrive on a post, not the profile, so offer the
@@ -548,6 +595,7 @@ export async function getStaticProps({ params }) {
     }
     // Preserve author ID before overwriting with full author data
     const authorId = post.author
+    const rawPost = { ...post }
     const userDoc = await firestore.collection('users').doc(authorId).get()
     const userData = userDoc.data()
     // Only the byline goes to the page. The full user record (subscriber
@@ -577,17 +625,26 @@ export async function getStaticProps({ params }) {
 
     // Generate comprehensive SEO data
     const postTitle = cleanTitle(post.title)
-    const postUrl = `${SITE_URL}/${post.author.name}/${post.slug}`
-    const authorUrl = `${SITE_URL}/${post.author.name}`
+    // On the writer's own domain when it's live
+    const site = liveSite({ id: authorId, ...userData })
+    const authorUrl = site ? site.origin : `${SITE_URL}/${post.author.name}`
+    const postUrl = `${authorUrl}/${post.slug}`
     const publishedTime = new Date(lastEditedTime).toISOString()
     const readingTime = calculateReadingTime(post.content)
     const wordCount = getWordCount(post.content)
     const description = generateMetaDescription(post.excerpt, post.content)
     const keywords = generateKeywords(post.title, post.content, post.author.displayName)
 
+    // A podcast episode: the player, the show and the transcript
+    // Only audio its author saved through Bublr gets the player
+    const podcast = audioIsTrusted(rawPost) ? episodePageProps({ post: rawPost, user: { ...userData, id: authorId }, siteUrl: SITE_URL }) : null
+    delete post.audio
+    delete post.podcastStats
+    delete post.emailSubscribers
+
     // Extract first image from content, or fall back to author photo
     const firstImage = extractFirstImage(post.content)
-    const ogImage = firstImage || post.author.photo
+    const ogImage = firstImage || (podcast && (podcast.episode.image || podcast.show.cover)) || post.author.photo
 
     // Generate structured data schemas with GEO optimizations
     const blogPostingSchema = generateEnhancedBlogPostingSchema({
@@ -631,11 +688,12 @@ export async function getStaticProps({ params }) {
       wordCount,
       blogPostingSchema,
       breadcrumbSchema,
-      faqSchema
+      faqSchema,
+      episodeSchema: episodeSchema({ props: podcast, pageUrl: postUrl, siteUrl: SITE_URL, authorName: post.author.displayName, profileUrl: authorUrl }),
     }
 
     return {
-      props: { post: toPublicPost(post), seo, fontSettings, customFonts, newsletter: toPostNewsletter(userData) },
+      props: { post: toPublicPost(post), seo, fontSettings, customFonts, newsletter: toPostNewsletter(userData), podcast },
       revalidate: 60, // Revalidate at most once per minute
     }
   } catch (err) {

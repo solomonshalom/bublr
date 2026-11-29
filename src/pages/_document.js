@@ -1,4 +1,6 @@
 import Document, { Html, Head, Main, NextScript } from 'next/document'
+import { PALETTE_BOOT_SCRIPT } from '../lib/palette'
+import { ANALYTICS_SCRUB_SCRIPT, SCRUB_FUNCTION } from '../lib/analytics-scrub'
 
 /**
  * Custom Document for Bublr
@@ -13,6 +15,8 @@ import Document, { Html, Head, Main, NextScript } from 'next/document'
  */
 class MyDocument extends Document {
   render() {
+    // A writer's own domain (src/pages/_sites): Bublr's site-wide alternates don't belong there
+    const onWriterDomain = String(this.props.__NEXT_DATA__?.page || '').startsWith('/_sites/')
     return (
       <Html lang="en" dir="ltr" suppressHydrationWarning>
         <Head>
@@ -111,17 +115,22 @@ class MyDocument extends Document {
           {/* Distribution */}
           <meta name="distribution" content="global" />
 
-          {/* Alternate links for language versions */}
-          <link rel="alternate" hrefLang="en" href="https://bublr.life" />
-          <link rel="alternate" hrefLang="x-default" href="https://bublr.life" />
+          {onWriterDomain ? null : (
+            <>
+              {/* Alternate links for language versions */}
+              <link rel="alternate" hrefLang="en" href="https://bublr.life" />
+              <link rel="alternate" hrefLang="x-default" href="https://bublr.life" />
 
-          {/* RSS/Atom/JSON Feed autodiscovery links */}
-          <link rel="alternate" type="application/rss+xml" title="Bublr RSS Feed" href="https://bublr.life/feed.xml" />
-          <link rel="alternate" type="application/atom+xml" title="Bublr Atom Feed" href="https://bublr.life/atom.xml" />
-          <link rel="alternate" type="application/feed+json" title="Bublr JSON Feed" href="https://bublr.life/feed.json" />
+              {/* RSS/Atom/JSON Feed autodiscovery links */}
+              <link rel="alternate" type="application/rss+xml" title="Bublr RSS Feed" href="https://bublr.life/feed.xml" />
+              <link rel="alternate" type="application/atom+xml" title="Bublr Atom Feed" href="https://bublr.life/atom.xml" />
+              <link rel="alternate" type="application/feed+json" title="Bublr JSON Feed" href="https://bublr.life/feed.json" />
+            </>
+          )}
 
           {/* Umami Analytics */}
-          <script defer src="https://cloud.umami.is/script.js" data-website-id="a5689409-8cdf-475a-8022-d977f83c181e"></script>
+          <script dangerouslySetInnerHTML={{ __html: ANALYTICS_SCRUB_SCRIPT }} />
+          <script defer src="https://cloud.umami.is/script.js" data-website-id="a5689409-8cdf-475a-8022-d977f83c181e" data-before-send={SCRUB_FUNCTION}></script>
 
           {/* Critical CSS for theme - must be inline to prevent FOUC */}
           <style
@@ -174,6 +183,7 @@ class MyDocument extends Document {
                   } catch (e) {
                     document.documentElement.setAttribute('data-theme', 'light');
                   }
+                  ${PALETTE_BOOT_SCRIPT}
                   // Show body immediately after theme is set
                   document.body.classList.add('theme-ready');
                 })();

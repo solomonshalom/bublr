@@ -11,6 +11,8 @@
  * Stored on the user document as `music: { mode, tracks }`.
  */
 
+import { normalizeDisc } from './disc'
+
 export const MAX_TRACKS = 200
 export const MUSIC_MODES = ['list', 'spotify']
 export const TRACK_TYPES = ['single', 'album', 'ep']
@@ -41,6 +43,8 @@ export function normalizeTrack(raw) {
     album: cleanText(raw.album, 200) || null,
     image: cleanUrl(raw.image) || null,
     appleUrl: cleanUrl(raw.appleUrl) || null,
+    // Apple's 30-second preview, for the CD style (songs only)
+    previewUrl: cleanUrl(raw.previewUrl) || null,
     unreleased: raw.unreleased === true,
   }
 }
@@ -52,6 +56,8 @@ export function normalizeMusic(music) {
     mode: MUSIC_MODES.includes(raw.mode) ? raw.mode : 'list',
     tracks,
     showRecent: raw.showRecent !== false,
+    // How the picks show: a list, or the CD (lib/disc.js)
+    disc: normalizeDisc(raw.disc),
   }
 }
 

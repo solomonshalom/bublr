@@ -1,5 +1,6 @@
 /** @jsxImportSource @emotion/react */
 import { css } from '@emotion/react'
+import { sizedImage } from '../../lib/image-url'
 import { useRouter } from 'next/router'
 
 import HoverSlideList from './hover-slide-list'
@@ -63,7 +64,7 @@ export default function ShopGrid({ products, username, onCustomDomain = false })
               >
                 {image ? (
                   <img
-                    src={image}
+                    src={sizedImage(image, 720)}
                     alt={`${product.title} product image`}
                     loading="lazy"
                     style={{ viewTransitionName: vtName('shop-image', product.id) }}

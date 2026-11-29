@@ -65,9 +65,14 @@ export default function ComebackBanner() {
   return (
     <div css={bannerStyle}>
       <Link href="/comeback">
-        <a aria-label="We're making a comeback, relaunching by December 10th — read more">
-          <span>We&apos;re making a comeback ✨</span>
-          <span css={detailStyle}>Back by Dec 10th</span>
+        <a aria-label="We're back: Bublr relaunched on 29th November. See what's new">
+          {/* The emoji in an emoji font: asking Inter for ✨ made every page
+              download the whole 140 kB Inter fallback file */}
+          <span>
+            We&apos;re back{' '}
+            <span css={css`font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;`}>✨</span>
+          </span>
+          <span css={detailStyle}>See what&apos;s new</span>
         </a>
       </Link>
     </div>

@@ -197,8 +197,10 @@ test('map: the fallback routes for tiles and search are reserved and proxied', a
   const { createRequire } = await import('node:module')
   const config = createRequire(import.meta.url)('../../next.config.js')
   const rewrites = await config.rewrites()
+  // { beforeFiles (custom domains), afterFiles, fallback }
+  const afterFiles = Array.isArray(rewrites) ? rewrites : rewrites.afterFiles
   assert.deepEqual(
-    rewrites.map(r => [r.source, r.destination]),
+    afterFiles.map(r => [r.source, r.destination]),
     [
       ['/map-tiles/:path*', `${mapStyle.OPENFREEMAP_ORIGIN}/:path*`],
       ['/map-search/:path*', `${map.PHOTON_URL}/:path*`],

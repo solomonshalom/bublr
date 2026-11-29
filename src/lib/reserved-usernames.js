@@ -16,6 +16,7 @@ export const RESERVED_USERNAMES = new Set([
   'explore',
   'feed',
   'for-sale',
+  'onboarding',
   'privacy',
   'shop',
   'signup',

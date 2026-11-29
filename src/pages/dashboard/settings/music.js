@@ -12,6 +12,7 @@ import DsButton from '../../../components/dashboard/ds-button'
 import DsSwitch from '../../../components/dashboard/ds-switch'
 import MusicBlock, { SpotifyIcon } from '../../../components/blocks/music-block'
 import { BlockStyles } from '../../../components/blocks/tokens'
+import DiscSettings from '../../../components/dashboard/disc-settings'
 import {
   BlockSettingsPage,
   CopyField,
@@ -371,6 +372,20 @@ function MusicEditor({ user }) {
             />
           </div>
         </div>
+        {music.mode === 'list' ? (
+          <div css={css`margin-top: 1rem;`}>
+            <DsLabel>Style</DsLabel>
+            <DiscSettings
+              value={music.disc}
+              onChange={disc => setMusic(current => ({ ...current, disc }))}
+              artLabel="Album art"
+              sampleArt={music.tracks.find(t => t.image)?.image || null}
+            />
+            {music.disc.style === 'cd' ? (
+              <p css={[helpText, css`margin-top: 0.4rem;`]}>The disc plays Apple’s 30-second previews of your picks, with a link to the full track.</p>
+            ) : null}
+          </div>
+        ) : null}
       </DsSection>
 
       {music.mode === 'spotify' ? (
@@ -421,7 +436,7 @@ function MusicEditor({ user }) {
 
       <DsSection
         title="Preview"
-        action={user.name ? <DsButton size="sm" variant="outline" href={`/${user.name}#music`} target="_blank" rel="noreferrer">View profile</DsButton> : null}
+        action={user.name ? <DsButton size="sm" variant="outline" href={`/${user.name}?v=${Date.now().toString(36)}#music`} target="_blank" rel="noreferrer">View profile</DsButton> : null}
       >
         <div css={previewFrame}>
           {preview.tracks.length || preview.mode === 'spotify' ? (

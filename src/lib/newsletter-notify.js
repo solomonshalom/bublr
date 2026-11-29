@@ -2,6 +2,8 @@ import { firestore } from './firebase'
 import { sendBatchNotifications } from './resend'
 import { hasActiveAccess } from './subscription'
 import { confirmedSubscribers } from './subscribers'
+import { postAudio } from './podcast'
+import { liveSite } from './custom-domains-server'
 
 /**
  * Email a writer's newsletter subscribers about one of their posts — at most
@@ -17,6 +19,11 @@ export async function notifySubscribersOfPost(postId) {
 
   const post = postDoc.data()
   if (!post.published) return { status: 400, body: { error: 'Post is not published' } }
+
+  // The writer chose not to email this one (a podcast episode can be web-only)
+  if (post.emailSubscribers === false) {
+    return { status: 200, body: { success: true, sent: 0, message: 'This post isn’t emailed to subscribers' } }
+  }
 
   // Each post is emailed to subscribers at most once, so unpublishing to fix a
   // typo and publishing again doesn't email everyone twice
@@ -40,7 +47,10 @@ export async function notifySubscribersOfPost(postId) {
   const customTemplate =
     hasActiveAccess(author) && author.newsletterTemplate?.html ? author.newsletterTemplate.html : null
 
+  // "Read the post" goes to the writer's own domain when it's live
+  const site = liveSite({ id: post.author, ...author })
   const result = await sendBatchNotifications({
+    postUrl: site ? `${site.origin}/${post.slug}` : null,
     subscribers,
     authorName: author.displayName || author.name,
     authorPhoto: author.photo,
@@ -51,6 +61,7 @@ export async function notifySubscribersOfPost(postId) {
     postSlug: post.slug,
     postColor: post.dotColor,
     customTemplate,
+    episode: postAudio(post) ? { duration: postAudio(post).duration } : null,
   })
 
   if (result.sent > 0) {

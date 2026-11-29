@@ -1,5 +1,3 @@
-import { auth } from './firebase'
-
 /**
  * fetch() that proves who the signed-in user is. Adds the Firebase ID token as
  * `Authorization: Bearer <token>` so API routes can verify the caller with
@@ -10,6 +8,9 @@ import { auth } from './firebase'
  */
 export async function authedFetch(url, options = {}) {
   const headers = new Headers(options.headers || {})
+  // Loaded on first use, so pages that only sometimes call an API (a profile's
+  // follow button) don't carry Firebase from the start
+  const { auth } = await import('./firebase')
   const user = auth.currentUser
   if (user) {
     const token = await user.getIdToken()

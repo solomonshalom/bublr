@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 
 import { normalizeGallery, pickPreviewIndices } from '../../lib/gallery'
+import { sizedImage } from '../../lib/image-url'
 import { EASE, blockTokens, fadeIn, runViewTransition, supportsViewTransition, vtName } from './tokens'
 
 /**
@@ -149,7 +150,7 @@ function LightboxVideo({ src, canPlay }) {
 function Poster({ src, alt, transitionName, contain = false, extraCss }) {
   return (
     <img
-      src={src}
+      src={sizedImage(src, contain ? 1800 : 640)}
       alt={alt}
       draggable={false}
       style={transitionName ? { viewTransitionName: transitionName } : undefined}
@@ -281,7 +282,7 @@ function AlbumCard({ album, isActive, previewIndices, lightboxOpen, onToggle }) 
                   ]}
                 >
                   <img
-                    src={posterSrc(item, album.cover)}
+                    src={sizedImage(posterSrc(item, album.cover), 320)}
                     alt=""
                     aria-hidden="true"
                     loading="lazy"
@@ -320,7 +321,7 @@ function AlbumCard({ album, isActive, previewIndices, lightboxOpen, onToggle }) 
         >
           {album.cover ? (
             <img
-              src={album.cover}
+              src={sizedImage(album.cover, 264)}
               alt=""
               width={88}
               height={88}

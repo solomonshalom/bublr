@@ -1,6 +1,7 @@
 import firebase from '../../lib/firebase'
 import { firestore } from '../../lib/firebase'
 import { requireSelf } from '../../lib/server-auth'
+import { avatarUrl } from '../../lib/avatar'
 
 // Helper to create notification
 async function createNotification(data) {
@@ -95,7 +96,7 @@ export default async function handler(req, res) {
         actorId: currentUserId,
         actorName: currentUserData.displayName || currentUserData.name,
         actorUsername: currentUserData.name, // Username for profile linking
-        actorPhoto: currentUserData.photo || `https://api.dicebear.com/7.x/initials/svg?seed=${currentUserData.name}`,
+        actorPhoto: currentUserData.photo || avatarUrl(currentUserData.name),
         postId: null,
         postTitle: null,
         postSlug: null,

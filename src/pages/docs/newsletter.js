@@ -247,32 +247,33 @@ export default function NewsletterDocs() {
 <html>
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
 </head>
-<body style="margin: 0; padding: 20px; font-family: sans-serif; background: #f5f5f5;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 600px; margin: 0 auto; background: #fff; border-radius: 8px;">
+<body style="margin: 0; background: #fcfcfc;">
+  <table width="100%" cellpadding="0" cellspacing="0" bgcolor="#fcfcfc">
     <tr>
-      <td style="padding: 32px;">
-        <!-- Author -->
-        <img src="{{authorPhoto}}" width="48" height="48" style="border-radius: 50%;">
-        <p style="margin: 16px 0 0 0; font-weight: 500;">{{authorName}}</p>
+      <td align="center" style="padding: 56px 24px;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 520px; font-family: Inter, -apple-system, 'Segoe UI', Roboto, sans-serif;">
+          <!-- Author -->
+          <tr><td style="padding-bottom: 20px; font-size: 14px; font-weight: 500; color: #171717;">
+            <img src="{{authorPhoto}}" width="24" height="24" alt="" style="border-radius: 50%; vertical-align: middle; margin-right: 8px;">{{authorName}}
+          </td></tr>
 
-        <!-- Post -->
-        <h1 style="margin: 24px 0 16px 0; font-size: 24px;">
-          <a href="{{postUrl}}" style="color: #000; text-decoration: none;">{{title}}</a>
-        </h1>
+          <!-- Post -->
+          <tr><td style="padding-bottom: 20px; font-size: 26px; font-weight: 500; line-height: 1.3;">
+            <a href="{{postUrl}}" style="color: #171717; text-decoration: none;">{{title}}</a>
+          </td></tr>
+          <tr><td style="padding-bottom: 32px; font-size: 16px; line-height: 1.7; color: #6f6f6f;">{{excerpt}}</td></tr>
+          <tr><td style="padding-bottom: 56px; font-size: 15px; font-weight: 500;">
+            <a href="{{postUrl}}" style="color: #171717; text-decoration-color: {{postColor}};">Keep reading &rarr;</a>
+          </td></tr>
 
-        <p style="color: #666; line-height: 1.6;">{{excerpt}}</p>
-
-        <a href="{{postUrl}}" style="display: inline-block; margin-top: 24px; padding: 12px 24px; background: {{postColor}}; color: #fff; text-decoration: none; border-radius: 6px;">
-          Read Post
-        </a>
-
-        <!-- Footer -->
-        <hr style="margin: 32px 0; border: none; border-top: 1px solid #eee;">
-        <p style="font-size: 12px; color: #999;">
-          <a href="{{unsubscribeUrl}}" style="color: #999;">Unsubscribe</a>
-        </p>
+          <!-- Footer -->
+          <tr><td style="border-top: 1px solid #e5e5e5; padding-top: 24px; font-size: 12px; color: #6f6f6f;">
+            <a href="{{unsubscribeUrl}}" style="color: #6f6f6f;">Unsubscribe</a>
+          </td></tr>
+        </table>
       </td>
     </tr>
   </table>
@@ -291,6 +292,7 @@ export default function NewsletterDocs() {
                 <li>Keep it <strong>under 50KB</strong> — large emails may be clipped</li>
                 <li>Test with <strong>multiple email clients</strong> (Gmail, Outlook, Apple Mail)</li>
                 <li>Use <strong>web-safe fonts</strong> or system font stacks</li>
+                <li>Keep a <strong>light background with dark text</strong> — Gmail&apos;s dark mode ignores your CSS and inverts the colours itself, so dark buttons and dark logos can disappear</li>
                 <li>Always include <strong>alt text</strong> for images</li>
               </ul>
 

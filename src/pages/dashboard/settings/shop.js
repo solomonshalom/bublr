@@ -583,7 +583,7 @@ function ProductsEditor({ user, provider, username }) {
       <DsSection
         title="Preview"
         description="How the shop looks on your profile. Save to publish changes."
-        action={username ? <DsButton size="sm" variant="outline" href={`/${username}#shop`} target="_blank" rel="noreferrer">View profile</DsButton> : null}
+        action={username ? <DsButton size="sm" variant="outline" href={`/${username}?v=${Date.now().toString(36)}#shop`} target="_blank" rel="noreferrer">View profile</DsButton> : null}
       >
         <div css={previewFrame}>
           {preview.length ? <ShopGrid products={preview} username={username} /> : <p css={helpText}>Products you add show up here.</p>}

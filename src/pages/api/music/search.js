@@ -39,6 +39,7 @@ export function shapeResult(result) {
       album: album && album !== result.trackName ? album : null,
       image: upscale(result.artworkUrl100),
       appleUrl: result.trackViewUrl || null,
+      previewUrl: typeof result.previewUrl === 'string' && result.previewUrl.startsWith('https://') ? result.previewUrl : null,
     }
   }
   return null

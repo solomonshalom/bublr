@@ -23,6 +23,7 @@ import DashboardLayout, {
 import PageHeader from '../../components/dashboard/page-header'
 import ShortcutButton from '../../components/dashboard/shortcut-button'
 import DsButton from '../../components/dashboard/ds-button'
+import SetupNudge from '../../components/dashboard/setup-nudge'
 
 const searchWrapStyle = css`
   display: flex;
@@ -158,6 +159,7 @@ function PostsContent() {
         }
       />
       <DashboardBody>
+        {user && posts ? <SetupNudge uid={user.uid} postCount={posts.length} /> : null}
         {postsError ? (
           <div css={emptyStateStyle}>
             <p>Something went wrong loading your posts.</p>

@@ -1,3 +1,4 @@
+import { avatarUrl } from './avatar'
 import firebase, { firestore } from './firebase'
 
 // Function to get all users with published posts for sitemap generation
@@ -415,19 +416,9 @@ export async function setUser(id, data) {
   await firestore.collection('users').doc(id).set(data)
 }
 
-// DiceBear avatar styles used for auto-generated profile pictures on signup
-const DICEBEAR_STYLES = [
-  'notionists-neutral',
-  'notionists',
-  'lorelei-neutral',
-  'lorelei',
-  'dylan',
-]
-
+// Every new home gets a generated face (lib/avatar.js), changeable in onboarding
 export function generateDiceBearAvatar(uid) {
-  const hash = uid.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
-  const style = DICEBEAR_STYLES[hash % DICEBEAR_STYLES.length]
-  return `https://api.dicebear.com/9.x/${style}/svg?seed=${uid}`
+  return avatarUrl(uid)
 }
 
 /**
