@@ -1,6 +1,7 @@
 import { PROVIDERS, toPublicProduct } from './shop'
 import { findUserByName } from './shop-server'
 import { hasVerifiedShopAccess, trustedProducts } from './shop-trust'
+import { normalizeThemeId } from './profile-themes'
 
 /**
  * Props for a product page (bublr.life/<user>/shop/<id>, or <domain>/shop/<id>
@@ -29,6 +30,8 @@ export async function loadProductPageProps({ username, productId, onCustomDomain
       displayName: user.displayName || user.name,
       photo: user.photo || '',
     },
+    // The writer's profile theme carries on to their products
+    theme: normalizeThemeId(user.profileTheme),
     paymentsReady,
     // A test key: only the writer can buy (the page lets them try it out).
     testMode: paymentsReady && payments.mode === 'test',

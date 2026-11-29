@@ -1,6 +1,7 @@
 import crypto from 'crypto'
 import { firestore } from './firebase'
 import { toPostAuthor } from './public-user'
+import { getProfileTheme, normalizeThemeId } from './profile-themes'
 import { toMillis } from './timestamps'
 import { sanitizeFontFamily } from './fonts'
 
@@ -55,11 +56,14 @@ export async function getSharedDraft(token) {
     return { redirect: `/${user.name}/${post.slug}` }
   }
 
+  // Fonts the writer hasn't chosen come from their profile theme, as on posts
+  const theme = normalizeThemeId(user.profileTheme)
+  const themeFonts = getProfileTheme(theme)
   const userFonts = user.fontSettings || {}
   const postFonts = post.fontOverrides || {}
   const fontSettings = {
-    headingFont: sanitizeFontFamily(postFonts.headingFont || userFonts.headingFont, 'Inter'),
-    bodyFont: sanitizeFontFamily(postFonts.bodyFont || userFonts.bodyFont, 'Inter'),
+    headingFont: sanitizeFontFamily(postFonts.headingFont || userFonts.headingFont, null) || themeFonts.headingFont || 'Inter',
+    bodyFont: sanitizeFontFamily(postFonts.bodyFont || userFonts.bodyFont, null) || themeFonts.bodyFont || 'Inter',
     codeFont: sanitizeFontFamily(postFonts.codeFont || userFonts.codeFont, 'JetBrains Mono'),
   }
   const defaultFonts = ['Inter', 'Newsreader', 'JetBrains Mono']
@@ -77,5 +81,7 @@ export async function getSharedDraft(token) {
     },
     fontSettings,
     customFonts,
+    // The writer's profile theme, as on their published posts
+    theme,
   }
 }

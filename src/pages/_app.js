@@ -49,8 +49,9 @@ const App = ({ Component, pageProps }) => {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-        <meta name="theme-color" content="#FCFCFC" media="(prefers-color-scheme: light)" />
-        <meta name="theme-color" content="#171717" media="(prefers-color-scheme: dark)" />
+        {/* Keyed: without keys next/head keeps only the last meta of a name. Themed pages replace them (profile-theme-style.js) */}
+        <meta key="theme-color-light" name="theme-color" content="#FCFCFC" media="(prefers-color-scheme: light)" />
+        <meta key="theme-color-dark" name="theme-color" content="#171717" media="(prefers-color-scheme: dark)" />
         <link rel="icon" href="/favicon.ico" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

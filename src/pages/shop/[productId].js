@@ -1,5 +1,6 @@
 import ProductPage from '../../components/blocks/product-page'
 import { loadProductPageProps } from '../../lib/shop-page'
+import { tagWriterResponse } from '../../lib/cdn-cache'
 
 /**
  * A product on a writer's custom domain (<domain>/shop/<id>). On bublr.life
@@ -22,6 +23,7 @@ export async function getServerSideProps({ params, req, res }) {
     const props = await loadProductPageProps({ username: userName, productId: params.productId, onCustomDomain: true })
     if (!props) return { notFound: true }
     res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120')
+    tagWriterResponse(res, props.ownerId)
     return { props }
   } catch (error) {
     console.error('Custom-domain product page failed:', error)

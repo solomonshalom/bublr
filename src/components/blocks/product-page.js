@@ -7,9 +7,10 @@ import { safeJsonLd } from '../../lib/escape'
 import { formatPrice } from '../../lib/shop'
 import ProductDetail from './product-detail'
 import { BlockStyles } from './tokens'
+import ProfileThemeStyle from '../profile-theme-style'
 
 /** The whole product page: head tags, structured data and the product. */
-export default function ProductPage({ product, username, writer, paymentsReady, testMode = false, ownerId = null, onCustomDomain }) {
+export default function ProductPage({ product, username, writer, paymentsReady, testMode = false, ownerId = null, onCustomDomain, theme = 'default' }) {
   const url = onCustomDomain ? `/shop/${product.id}` : `/${username}/shop/${product.id}`
   const description =
     (product.description || '').slice(0, 155) ||
@@ -42,6 +43,7 @@ export default function ProductPage({ product, username, writer, paymentsReady, 
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }} />
       </Head>
       <BlockStyles />
+      <ProfileThemeStyle themeId={theme} />
       <main
         css={css`
           min-height: 100vh;

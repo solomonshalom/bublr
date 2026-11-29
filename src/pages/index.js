@@ -334,7 +334,7 @@ export async function getServerSideProps({ req, res }) {
       if (!user.customBranding && data.customBranding) user.customBranding = data.customBranding
       // Same props as the profile page (lib/profile-props.js)
       const { props } = await buildProfileProps(user, { hostWithoutPort, forceCustomDomain: true })
-      setProfileCacheHeaders(res)
+      setProfileCacheHeaders(res, { writerId: user.id })
       return {
         props: {
           customDomainUser: props.user,

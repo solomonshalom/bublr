@@ -1,7 +1,7 @@
 /** @jsxImportSource @emotion/react */
 import Link from 'next/link'
 import Head from 'next/head'
-import { css, Global, keyframes } from '@emotion/react'
+import { css, keyframes } from '@emotion/react'
 import { safeJsonLd } from '../../lib/escape'
 import { useState, useEffect } from 'react'
 import { useTheme } from 'next-themes'
@@ -18,11 +18,13 @@ import dynamic from 'next/dynamic'
 import { BlockStyles } from '../../components/blocks/tokens'
 import { withBlockSections } from '../../lib/profile-sections'
 import { normalizeLayout, defaultCanvasItems } from '../../lib/profile-layout'
-import { getProfileTheme, themePalette, themeFontHref, paletteVars } from '../../lib/profile-themes'
+import { getProfileTheme, themePalette, themeFontHref, themeHeadingCss, themeScopeCss } from '../../lib/profile-themes'
 import { handFontHref } from '../../lib/hand-font'
 import { useStylesheet } from '../../lib/use-stylesheet'
 import { sizedImage } from '../../lib/image-url'
 import { setProfileCacheHeaders } from '../../lib/profile-posts'
+import { useFreshForOwner } from '../../lib/owner-freshness'
+import ProfileThemeStyle from '../../components/profile-theme-style'
 import ProfileTabs from '../../components/layouts/profile-tabs'
 import EmptyHome from '../../components/layouts/empty-home'
 import OwnerEditLink from '../../components/layouts/owner-edit-link'
@@ -648,6 +650,8 @@ export default function Profile({ user, organizationSchema, profilePageSchema, b
   const [mounted, setMounted] = useState(false)
   // Firebase loads only for browsers that have signed in before (follow state)
   const { user: currentUser } = useLazyAuth({ onlyIfSignedInBefore: true })
+  // The writer looking at a cached copy from before their last change gets a fresh one
+  useFreshForOwner({ user, currentUser, enabled: !embedded })
   const [isFollowing, setIsFollowing] = useState(false)
   const currentYear = new Date().getFullYear()
 
@@ -724,18 +728,20 @@ export default function Profile({ user, organizationSchema, profilePageSchema, b
 
 
   // Profile theme (lib/profile-themes.js). Themes with one look ignore the
-  // visitor's light/dark choice.
+  // visitor's light/dark choice. The colours point at the theme's CSS
+  // variables (set on the page below), so a theme with a dark palette shows
+  // the right one on the first paint instead of switching after load.
   const profileTheme = getProfileTheme(user.profileTheme)
   const palette = themePalette(profileTheme, isDark)
   const singleScheme = Boolean(palette) && !profileTheme.dark
   if (palette) {
-    colors.bg = palette.bg
-    colors.text = palette.text
-    colors.muted = `color-mix(in srgb, ${palette.text} 68%, transparent)`
-    colors.mutedLight = `color-mix(in srgb, ${palette.text} 36%, transparent)`
-    colors.border = palette.line
-    colors.hoverText = palette.heading
-    colors.hoverIcon = palette.heading
+    colors.bg = 'var(--grey-1)'
+    colors.text = 'var(--grey-4)'
+    colors.muted = 'color-mix(in srgb, var(--grey-4) 68%, transparent)'
+    colors.mutedLight = 'color-mix(in srgb, var(--grey-4) 36%, transparent)'
+    colors.border = 'var(--grey-2)'
+    colors.hoverText = 'var(--grey-5)'
+    colors.hoverIcon = 'var(--grey-5)'
   }
   const themeFontLink = themeFontHref(profileTheme)
 
@@ -1582,14 +1588,14 @@ export default function Profile({ user, organizationSchema, profilePageSchema, b
       -webkit-text-size-adjust: 100%;
       -webkit-tap-highlight-color: transparent;
       transition: background-color 0.3s ease, color 0.3s ease;
-      ${palette ? paletteVars(palette) : ''}
-      --profile-bg: ${palette ? palette.bg : 'var(--grey-1)'};
+      ${palette ? themeScopeCss(profileTheme) : ''}
+      --profile-bg: var(--grey-1);
       --profile-text: ${colors.text};
       --profile-muted: ${colors.muted};
       --profile-border: ${colors.border};
-      --profile-soft: ${palette ? `color-mix(in srgb, ${palette.text} 5%, transparent)` : isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)'};
-      --profile-ring: ${palette ? palette.accent : 'var(--accent-border)'};
-      --profile-dots: ${palette ? `color-mix(in srgb, ${palette.text} 16%, transparent)` : isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.1)'};
+      --profile-soft: ${palette ? 'color-mix(in srgb, var(--grey-4) 5%, transparent)' : isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)'};
+      --profile-ring: ${palette ? 'var(--accent)' : 'var(--accent-border)'};
+      --profile-dots: ${palette ? 'color-mix(in srgb, var(--grey-4) 16%, transparent)' : isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.1)'};
 
       *, ::after, ::before {
         box-sizing: border-box;
@@ -1606,12 +1612,8 @@ export default function Profile({ user, organizationSchema, profilePageSchema, b
         margin-bottom: 0px;
         text-align: left;
       }
-      ${profileTheme.headingFont ? `
-      h1 {
-        font-family: '${profileTheme.headingFont}', Inter, sans-serif;
-        ${profileTheme.headingUpper ? 'text-transform: uppercase; letter-spacing: 0.02em; font-weight: 700;' : 'font-weight: 600;'}
-      }` : ''}
-      ${palette ? `h1 { color: ${palette.heading}; }` : ''}
+      ${profileTheme.headingFont ? `h1 { ${themeHeadingCss(profileTheme)} }` : ''}
+      ${palette ? 'h1 { color: var(--grey-5); }' : ''}
       ${profileTheme.band ? `border-top: 6px solid ${profileTheme.band};` : ''}
     `}
   >
@@ -1635,13 +1637,8 @@ export default function Profile({ user, organizationSchema, profilePageSchema, b
 
   return (
     <>
-      {palette ? (
-        <Global styles={css`
-          html, body {
-            background: ${palette.bg};
-          }
-        `} />
-      ) : null}
+      {/* The theme on the whole page: background, browser bar, fonts */}
+      <ProfileThemeStyle themeId={user.profileTheme} />
       {(hasGallery || hasMusic || hasPodcast || hasShop || hasMap) && <BlockStyles />}
       <Head>
         {meta({
@@ -1758,7 +1755,7 @@ export async function getServerSideProps({ params, req, res }) {
   try {
     const user = await getUserByName(username)
     const result = await buildProfileProps(user, { hostWithoutPort })
-    setProfileCacheHeaders(res)
+    setProfileCacheHeaders(res, { writerId: user.id })
     return result
   } catch (err) {
     console.log(err)

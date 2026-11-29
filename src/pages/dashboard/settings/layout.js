@@ -158,11 +158,14 @@ function LayoutEditor({ user }) {
   }, [])
 
   const saveNow = useCallback(
-    value =>
-      firestore.collection('users').doc(user.id).update({
+    async value => {
+      await firestore.collection('users').doc(user.id).update({
         profileLayout: normalizeLayout(value.layout),
         profileTheme: normalizeThemeId(value.theme),
-      }),
+      })
+      // Drop the CDN's old copies of the profile, so the new look is what everyone gets next
+      authedFetch('/api/profile/refresh', { method: 'POST' }).catch(() => {})
+    },
     [user.id]
   )
   const status = useAutosave({ layout, theme }, saveNow, { delay: 800 })
@@ -251,7 +254,7 @@ function LayoutEditor({ user }) {
         </DsSection>
       ) : null}
 
-      <DsSection title="Theme" description="Colours and type for your home. Visitors see it; it doesn't change your words.">
+      <DsSection title="Theme" description="Colours and type for your home, your posts and episodes, and your shop. Visitors see it; it doesn't change your words.">
         <ThemeCards value={theme} onChange={setTheme} label="Profile theme" />
       </DsSection>
 

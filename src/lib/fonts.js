@@ -3,6 +3,8 @@
  * Curated list of fonts organized by category with helpers for loading
  */
 
+import { THEME_FONT_FAMILIES } from './profile-themes'
+
 // Curated fonts list organized by category
 export const CURATED_FONTS = {
   serif: [
@@ -219,8 +221,9 @@ export function sanitizeFontFamily(family, defaultFont = 'Inter') {
   // Check if it's in our curated list (safest)
   if (isValidFont(family)) return family
 
-  // Check if it's a default font
+  // Check if it's a default font, or one of the profile themes' faces
   if (['Inter', 'Newsreader', 'JetBrains Mono'].includes(family)) return family
+  if (THEME_FONT_FAMILIES.includes(family)) return family
 
   // If not in our list, return the default (don't trust arbitrary input)
   return defaultFont

@@ -31,6 +31,8 @@ import { parseTimestamp, humanDuration } from '../../lib/podcast'
 import { episodePageProps, episodeSchema } from '../../lib/podcast-page'
 import { audioIsTrusted } from '../../lib/podcast-trust'
 import { liveSite } from '../../lib/custom-domains-server'
+import { getProfileTheme, normalizeThemeId, themeHeadingCss } from '../../lib/profile-themes'
+import ProfileThemeStyle from '../../components/profile-theme-style'
 
 // Only episodes (posts with audio) load the player
 const EpisodeExperience = dynamic(() => import('../../components/podcast/episode-experience'))
@@ -315,7 +317,7 @@ function AddToReadingListButton({ uid, pid }) {
   )
 }
 
-export default function Post({ post, seo, fontSettings, customFonts, newsletter, podcast = null, site = null }) {
+export default function Post({ post, seo, fontSettings, customFonts, newsletter, podcast = null, site = null, theme = 'default', themeTitle = false }) {
   const [user, _loading, _error] = useAuthState(auth)
   const [userInfo, setUserInfo] = useState(null)
   const router = useRouter()
@@ -335,8 +337,12 @@ export default function Post({ post, seo, fontSettings, customFonts, newsletter,
     day: 'numeric'
   })
 
+  // The writer's profile theme follows readers onto their posts
+  const titleCss = themeTitle ? themeHeadingCss(getProfileTheme(theme)) : ''
+
   return (
     <Container maxWidth="640px">
+      <ProfileThemeStyle themeId={theme} />
 
       <Head>
         {meta({
@@ -442,6 +448,7 @@ export default function Post({ post, seo, fontSettings, customFonts, newsletter,
               letter-spacing: -0.02em;
               line-height: 1.35;
               margin-bottom: 1rem;
+              ${titleCss}
             `}
           >
             {seo.cleanTitle}
@@ -608,12 +615,17 @@ export async function getStaticProps({ params }) {
     const lastEditedTime = toMillis(post.lastEdited) || Date.now()
     post.lastEdited = lastEditedTime
 
-    // Merge user font settings with post overrides (with sanitization for security)
+    // Merge user font settings with post overrides (with sanitization for security).
+    // Fonts the writer hasn't chosen come from their profile theme, if it has any.
+    const theme = normalizeThemeId(userData?.profileTheme)
+    const themeFonts = getProfileTheme(theme)
     const userFontSettings = userData?.fontSettings || {}
     const postFontOverrides = post.fontOverrides || {}
+    const ownHeadingFont = sanitizeFontFamily(postFontOverrides.headingFont || userFontSettings.headingFont, null)
+    const ownBodyFont = sanitizeFontFamily(postFontOverrides.bodyFont || userFontSettings.bodyFont, null)
     const fontSettings = {
-      headingFont: sanitizeFontFamily(postFontOverrides.headingFont || userFontSettings.headingFont, 'Inter'),
-      bodyFont: sanitizeFontFamily(postFontOverrides.bodyFont || userFontSettings.bodyFont, 'Inter'),
+      headingFont: ownHeadingFont || themeFonts.headingFont || 'Inter',
+      bodyFont: ownBodyFont || themeFonts.bodyFont || 'Inter',
       codeFont: sanitizeFontFamily(postFontOverrides.codeFont || userFontSettings.codeFont, 'JetBrains Mono'),
     }
 
@@ -693,7 +705,7 @@ export async function getStaticProps({ params }) {
     }
 
     return {
-      props: { post: toPublicPost(post), seo, fontSettings, customFonts, newsletter: toPostNewsletter(userData), podcast },
+      props: { post: toPublicPost(post), seo, fontSettings, customFonts, newsletter: toPostNewsletter(userData), podcast, theme, themeTitle: !ownHeadingFont && Boolean(themeFonts.headingFont) },
       revalidate: 60, // Revalidate at most once per minute
     }
   } catch (err) {

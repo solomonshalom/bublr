@@ -20,6 +20,9 @@ const FONTS = {
   bricolage: 'Bricolage Grotesque',
 }
 
+/** The faces themes use; the font sanitizer (lib/fonts.js) accepts these too. */
+export const THEME_FONT_FAMILIES = Object.values(FONTS)
+
 export const PROFILE_THEMES = [
   {
     id: 'default',
@@ -127,6 +130,50 @@ export function themeFontHref(theme) {
   const fonts = themeFonts(theme)
   if (!fonts.length) return null
   return `https://fonts.googleapis.com/css2?${fonts.map(f => `family=${encodeURIComponent(f)}:wght@400;500;600;700`).join('&')}&display=swap`
+}
+
+/**
+ * CSS for an element carrying a theme (`&` in Emotion): the light palette,
+ * then the dark one for visitors in dark mode (themes that have one). Plain
+ * CSS keyed on next-themes' data-theme, so the right palette is there on the
+ * first paint, before any script has worked out which mode the visitor uses.
+ */
+export function themeScopeCss(theme) {
+  if (!theme || !theme.light) return ''
+  return `
+    ${paletteVars(theme.light)}
+    color-scheme: ${theme.scheme || 'light'};
+    ${theme.dark ? `[data-theme='dark'] & { ${paletteVars(theme.dark)} color-scheme: dark; }` : ''}
+  `
+}
+
+/**
+ * The same for a whole page: the palette goes on <html>, so everything on
+ * the page (and the page behind it) follows the writer's theme. Beats the
+ * app's own :root and [data-theme='dark'] tokens.
+ */
+export function themePageCss(theme) {
+  if (!theme || !theme.light) return ''
+  return `
+    html:root, html:root[data-theme] { ${paletteVars(theme.light)} color-scheme: ${theme.scheme || 'light'}; }
+    ${theme.dark ? `html:root[data-theme='dark'] { ${paletteVars(theme.dark)} color-scheme: dark; }` : ''}
+    html, body { background: var(--grey-1); }
+  `
+}
+
+/** A theme's heading face (the profile name, a post's title), or '' for Bublr's own. */
+export function themeHeadingCss(theme) {
+  if (!theme || !theme.headingFont) return ''
+  return `
+    font-family: '${theme.headingFont}', Inter, sans-serif;
+    ${theme.headingUpper ? 'text-transform: uppercase; letter-spacing: 0.02em; font-weight: 700;' : 'font-weight: 600;'}
+  `
+}
+
+/** The browser's bar colour on a themed page, for light and dark visitors. */
+export function themeBarColors(theme) {
+  if (!theme || !theme.light) return null
+  return { light: theme.light.bg, dark: (theme.dark || theme.light).bg }
 }
 
 /**

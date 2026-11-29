@@ -11,6 +11,7 @@ import { calculateReadingTime, cleanTitle } from '../../lib/seo-utils'
 import Container from '../../components/container'
 import PostContainer from '../../components/post-container'
 import ThemeToggle from '../../components/theme-toggle'
+import ProfileThemeStyle from '../../components/profile-theme-style'
 
 /**
  * /draft/[token] — a draft its writer shared by private link.
@@ -21,7 +22,7 @@ import ThemeToggle from '../../components/theme-toggle'
  * list, the newsletter sign-up, feeds and search-engine data. Search engines
  * are told to stay away.
  */
-export default function SharedDraft({ draft, fontSettings, customFonts }) {
+export default function SharedDraft({ draft, fontSettings, customFonts, theme = 'default' }) {
   const title = cleanTitle(draft.title) || 'Untitled'
   const readingTime = calculateReadingTime(draft.content)
   const formattedDate = draft.lastEdited
@@ -35,6 +36,7 @@ export default function SharedDraft({ draft, fontSettings, customFonts }) {
 
   return (
     <>
+      <ProfileThemeStyle themeId={theme} />
       <Head>
         <title>{`Draft: ${title} / Bublr`}</title>
         <meta name="robots" content="noindex, nofollow, noarchive" />

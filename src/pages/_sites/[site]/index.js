@@ -28,7 +28,7 @@ export async function getServerSideProps(ctx) {
     for (const key of ['profilePageSchema', 'breadcrumbSchema', 'newsletterSchema']) {
       if (props[key]) props[key] = rebaseUrls(props[key], { username: site.username, origin })
     }
-    setProfileCacheHeaders(ctx.res)
+    setProfileCacheHeaders(ctx.res, { writerId: user.id || site.uid })
     return { props: { ...props, onCustomDomain: true } }
   } catch (error) {
     console.error('Custom-domain home failed for', site.domain, error)
