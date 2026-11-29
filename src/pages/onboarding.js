@@ -58,7 +58,7 @@ const NEXT_STEPS = {
   newsletter: { label: 'Write a post (subscribers get it by email)', href: '/dashboard' },
   photos: { label: 'Add your first photos', href: '/dashboard/settings/gallery' },
   music: { label: 'Pick some songs', href: '/dashboard/settings/music' },
-  podcast: { label: 'Upload your first episode', href: '/dashboard/settings/podcast' },
+  podcast: { label: 'Upload your first episode', href: '/dashboard/podcast' },
   shop: { label: 'Set up your shop', href: '/dashboard/settings/shop' },
   map: { label: 'Pin your first place', href: '/dashboard/settings/map' },
 }

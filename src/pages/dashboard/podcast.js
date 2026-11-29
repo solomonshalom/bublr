@@ -2,12 +2,12 @@
 import { css } from '@emotion/react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCollectionData } from 'react-firebase-hooks/firestore'
 
-import { firestore } from '../../../lib/firebase'
-import { authedFetch } from '../../../lib/authed-fetch'
-import { createPostForUser } from '../../../lib/db'
+import { firestore } from '../../lib/firebase'
+import { authedFetch } from '../../lib/authed-fetch'
+import { createPostForUser } from '../../lib/db'
 import {
   LISTEN_LINKS,
   PODCAST_CATEGORIES,
@@ -23,17 +23,19 @@ import {
   podcastForSaving,
   postAudio,
   withPodcastEpisodes,
-} from '../../../lib/podcast'
-import { APP_LABELS, combineStats, readStats } from '../../../lib/podcast-stats'
-import { decodeCues, toSrt, toVtt } from '../../../lib/podcast-transcript'
-import { createZip } from '../../../lib/zip'
-import { DsSection, DsTray, DsTile } from '../../../components/dashboard/ds-section'
-import { DsInput, DsTextarea, DsLabel, DsField } from '../../../components/dashboard/ds-input'
-import DsButton from '../../../components/dashboard/ds-button'
-import DsSwitch from '../../../components/dashboard/ds-switch'
-import PodcastBlock from '../../../components/blocks/podcast-block'
-import DiscSettings from '../../../components/dashboard/disc-settings'
-import { BlockStyles } from '../../../components/blocks/tokens'
+} from '../../lib/podcast'
+import { APP_LABELS, combineStats, readStats } from '../../lib/podcast-stats'
+import { decodeCues, toSrt, toVtt } from '../../lib/podcast-transcript'
+import { createZip } from '../../lib/zip'
+import { DsSection, DsTray, DsTile } from '../../components/dashboard/ds-section'
+import { DsInput, DsTextarea, DsLabel, DsField } from '../../components/dashboard/ds-input'
+import DsButton from '../../components/dashboard/ds-button'
+import DsSwitch from '../../components/dashboard/ds-switch'
+import PodcastBlock from '../../components/blocks/podcast-block'
+import DiscSettings from '../../components/dashboard/disc-settings'
+import { BlockStyles } from '../../components/blocks/tokens'
+import { useSmoothScroll } from '../../components/smooth-scroll'
+import { PODCAST_SECTION_EVENT, sectionFromHash, sectionScrollOffset } from '../../components/dashboard/podcast-sections'
 import {
   BlockSettingsPage,
   CopyField,
@@ -47,40 +49,77 @@ import {
   useAutosave,
   useCurrentUserDoc,
   withBlockLayout,
-} from '../../../components/dashboard/block-editor-kit'
+} from '../../components/dashboard/block-editor-kit'
 
 /**
  * The podcast's home in the dashboard: the show, its episodes (posts with
  * audio) and how they're doing, getting it into Apple Podcasts and
  * Spotify, bringing a show over from another host, and taking it all with
- * you. Episodes themselves are written in the post editor.
+ * you. Episodes themselves are written in the post editor. It sits in the
+ * main sidebar under Posts, which lists these sections (podcast-sections.js);
+ * each DsSection carries the matching id.
  */
 
 const SITE = process.env.NEXT_PUBLIC_BASE_URL || 'https://bublr.life'
 
+/* Two fields a row. Each field shares its row's tracks (subgrid), so a label
+   with an "Optional" line under it doesn't push its box below its neighbour's. */
 const twoCol = css`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 1rem;
+  column-gap: 1rem;
+  & > * {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    align-content: start;
+  }
   @media (max-width: 640px) {
     grid-template-columns: 1fr;
   }
 `
 
+/* The same box as DsInput: font, padding, border and height */
 const selectStyle = css`
+  display: block;
   width: 100%;
-  font: inherit;
-  font-size: 0.85rem;
-  padding: 0.5rem 0.65rem;
+  height: calc(0.875rem * 1.4 + 1.1rem + 2px);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.875rem;
+  padding: 0 0.75rem;
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--grey-1);
   color: var(--grey-4);
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+  &:hover:not(:disabled):not(:focus) {
+    border-color: var(--grey-3);
+  }
   &:focus {
     outline: none;
     border-color: var(--accent-border);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+`
+
+/* The browser's own jump to #section (a reload, a pasted link) lands under the sticky header too */
+const sectionAnchors = css`
+  & > section[id] {
+    scroll-margin-top: calc(var(--page-header-height) + 20px);
+  }
+`
+
+/* A switch and its words, centred on the height of the control beside it */
+const switchRow = css`
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.2rem;
 `
 
 const stepList = css`
@@ -192,6 +231,7 @@ function EpisodeList({ episodes, username, user, cover }) {
 
   return (
     <DsSection
+      id="episodes"
       title="Episodes"
       description="Every episode is a post: the post is its show notes and its page, and publishing it emails your subscribers with a Listen button. Any post can get audio from the editor (the Audio button)."
       action={
@@ -253,7 +293,13 @@ function StatsSection({ episodes }) {
   const live = useMemo(() => episodes.filter(e => e.post.published), [episodes])
   const [days, setDays] = useState(30)
   const combined = useMemo(() => combineStats(live.map(e => e.post.podcastStats), { days }), [live, days])
-  if (!live.length) return null
+  if (!live.length) {
+    return (
+      <DsSection id="listens" title="Listens">
+        <p css={helpText}>Once an episode is published, its listens show up here: downloads from podcast apps and plays on Bublr.</p>
+      </DsSection>
+    )
+  }
   const inPeriod = stats => combined.series.reduce((sum, d) => sum + (stats.days[d.day] || 0), 0)
   const exportCsv = () => {
     const lines = [['episode', 'published', 'downloads_all_time', ...combined.series.map(d => d.day)].join(',')]
@@ -266,6 +312,7 @@ function StatsSection({ episodes }) {
   }
   return (
     <DsSection
+      id="listens"
       title="Listens"
       description="Downloads from podcast apps and plays on Bublr, counted once per listener per episode per day. Bots and the quick checks apps make before playing don’t count, and no IP addresses are kept."
       action={
@@ -479,6 +526,71 @@ function ExportShow({ user, show, episodes }) {
 
 // --- the page
 
+/**
+ * Takes the reader to a section: from the address (#episodes, also when
+ * arriving from another page) and from the sidebar's sub-links. `reveal`
+ * runs first, so a folded section (Advanced) is open when we get there.
+ * `ready` says the page has its content (episodes included), so the
+ * sections are where they'll stay.
+ */
+function usePodcastSectionLinks(reveal, ready) {
+  const router = useRouter()
+  const lenis = useSmoothScroll()
+
+  const show = (id, { smooth = true, updateAddress = false } = {}) => {
+    reveal(id)
+    // A frame later, once the section has unfolded
+    requestAnimationFrame(() => {
+      const el = document.getElementById(id)
+      if (!el) return
+      const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - sectionScrollOffset())
+      if (smooth && lenis) {
+        // Lenis caches the page height; unfolding Advanced just changed it
+        lenis.resize()
+        lenis.scrollTo(top, { duration: 1, easing: t => Math.min(1, 1.001 - Math.pow(2, -10 * t)) })
+      } else {
+        window.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' })
+      }
+    })
+    if (updateAddress) {
+      // Keep Next's own history entry, with the new hash, so Back and reloads still work
+      const as = `${window.location.pathname}${window.location.search}#${id}`
+      window.history.replaceState({ ...(window.history.state || {}), as }, '', as)
+    }
+  }
+  const showRef = useRef(show)
+  showRef.current = show
+
+  useEffect(() => {
+    const onSidebar = event => {
+      const id = sectionFromHash(event.detail)
+      if (id) showRef.current(id, { updateAddress: true })
+    }
+    // A plain #link: Next has jumped there already; this unfolds and clears the sticky header
+    const onHash = url => {
+      const id = sectionFromHash(url.split('#')[1])
+      if (id) showRef.current(id, { smooth: false })
+    }
+    window.addEventListener(PODCAST_SECTION_EVENT, onSidebar)
+    router.events.on('hashChangeComplete', onHash)
+    return () => {
+      window.removeEventListener(PODCAST_SECTION_EVENT, onSidebar)
+      router.events.off('hashChangeComplete', onHash)
+    }
+  }, [router])
+
+  // Arriving with a hash: once everything is in, after the page-change fade has settled
+  const arrived = useRef(false)
+  useEffect(() => {
+    if (!ready || arrived.current) return undefined
+    arrived.current = true
+    const id = sectionFromHash(window.location.hash)
+    if (!id) return undefined
+    const timer = setTimeout(() => showRef.current(id, { smooth: false }), 250)
+    return () => clearTimeout(timer)
+  }, [ready])
+}
+
 function PodcastEditor({ user }) {
   const [podcast, setPodcast] = useState(() => normalizePodcast(user.podcast))
   const [sectionTitle, setSectionTitle] = useState(user.podcastSectionTitle || '')
@@ -486,7 +598,7 @@ function PodcastEditor({ user }) {
   const [coverSize, setCoverSize] = useState(null)
   const [advanced, setAdvanced] = useState(false)
 
-  const [posts] = useCollectionData(firestore.collection('posts').where('author', '==', user.id), { idField: 'id' })
+  const [posts, postsLoading] = useCollectionData(firestore.collection('posts').where('author', '==', user.id), { idField: 'id' })
 
   // Saved through the server, which signs the settings the feed must trust
   const status = useAutosave({ podcast, sectionTitle, email }, async value => {
@@ -506,6 +618,7 @@ function PodcastEditor({ user }) {
     }
   }, [podcast.cover])
 
+
   const setShow = change => setPodcast(current => ({ ...current, ...change }))
   const setLinks = change => setPodcast(current => ({ ...current, links: { ...current.links, ...change } }))
 
@@ -524,10 +637,15 @@ function PodcastEditor({ user }) {
   const preview = useMemo(() => withPodcastEpisodes(podcast, posts || []), [podcast, posts])
   const subcategories = PODCAST_CATEGORY_TREE[podcast.category] || []
 
+  usePodcastSectionLinks(id => {
+    if (id === 'advanced') setAdvanced(true)
+  }, !postsLoading)
+
   return (
-    <>
+    <div css={sectionAnchors}>
       <BlockStyles />
       <DsSection
+        id="show"
         title="Your show"
         description="The podcast on your profile, with a player anyone can use and its own feed for Apple Podcasts, Spotify and every other app."
         action={<SaveIndicator status={status} />}
@@ -608,19 +726,21 @@ function PodcastEditor({ user }) {
           </DsField>
           <DsField>
             <DsLabel>Episodes are</DsLabel>
-            <Segmented
-              label="Show type"
-              value={podcast.type}
-              options={[
-                { value: 'episodic', label: 'Stand-alone' },
-                { value: 'serial', label: 'A series, in order' },
-              ]}
-              onChange={type => setShow({ type })}
-            />
+            <div css={switchRow}>
+              <Segmented
+                label="Show type"
+                value={podcast.type}
+                options={[
+                  { value: 'episodic', label: 'Stand-alone' },
+                  { value: 'serial', label: 'A series, in order' },
+                ]}
+                onChange={type => setShow({ type })}
+              />
+            </div>
           </DsField>
           <DsField>
             <DsLabel>Explicit language</DsLabel>
-            <div css={css`display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0;`}>
+            <div css={switchRow}>
               <DsSwitch checked={podcast.explicit} onChange={explicit => setShow({ explicit })} aria-label="Contains explicit language" />
               <span css={helpText}>{podcast.explicit ? 'Marked explicit' : 'Clean'} (each episode can say otherwise)</span>
             </div>
@@ -644,7 +764,7 @@ function PodcastEditor({ user }) {
 
       <StatsSection episodes={episodes} />
 
-      <DsSection title="Get it on Apple Podcasts and Spotify" description="Your podcast has its own feed. Give it to each app once, and every new episode reaches them by itself.">
+      <DsSection id="get-listed" title="Get it on Apple Podcasts and Spotify" description="Your podcast has its own feed. Give it to each app once, and every new episode reaches them by itself.">
         <DsTray>
           <DsTile>
             <p css={css`margin: 0 0 0.5rem 0; font-size: 0.85rem; font-weight: 500; color: var(--grey-5);`}>{checklist.ready ? 'Ready for the podcast apps' : 'Before you submit'}</p>
@@ -663,7 +783,7 @@ function PodcastEditor({ user }) {
             </ul>
           </DsTile>
           <DsTile>
-            <DsField css={css`margin-top: 0;`}>
+            <DsField css={css`margin: 0;`}>
               <DsLabel htmlFor="podcast-email">Owner email</DsLabel>
               <DsInput id="podcast-email" type="email" value={email} placeholder={user.email || 'you@example.com'} onChange={event => setEmail(event.target.value)} />
             </DsField>
@@ -708,7 +828,7 @@ function PodcastEditor({ user }) {
         </DsTray>
       </DsSection>
 
-      <DsSection title="Already have a podcast?" description="Paste its feed address (your host shows it, often under “RSS”). Every episode comes over as a post, with its notes, date, transcript and chapters links; the audio stays where it is.">
+      <DsSection id="import" title="Already have a podcast?" description="Paste its feed address (your host shows it, often under “RSS”). Every episode comes over as a post, with its notes, date, transcript and chapters links; the audio stays where it is.">
         <ImportShow
           onImported={data => {
             // The server filled in the show; take it, so autosave doesn't write the old one back
@@ -718,6 +838,7 @@ function PodcastEditor({ user }) {
       </DsSection>
 
       <DsSection
+        id="advanced"
         title="Advanced"
         action={
           <DsButton size="sm" variant="ghost" onClick={() => setAdvanced(v => !v)} aria-expanded={advanced}>
@@ -737,7 +858,7 @@ function PodcastEditor({ user }) {
               <DsSwitch checked={podcast.op3} onChange={op3 => setShow({ op3 })} aria-label="Count downloads with OP3" />
             </DsTile>
             <DsTile>
-              <DsField css={css`margin-top: 0;`}>
+              <DsField css={css`margin: 0;`}>
                 <DsLabel htmlFor="podcast-prefix" hint="Optional">Measurement prefix</DsLabel>
                 <DsInput id="podcast-prefix" value={podcast.trackingPrefix} placeholder="https://dts.podtrac.com/redirect.mp3/" onChange={event => setShow({ trackingPrefix: event.target.value })} />
               </DsField>
@@ -745,11 +866,11 @@ function PodcastEditor({ user }) {
             </DsTile>
             <DsTile>
               <div css={twoCol}>
-                <DsField css={css`margin-top: 0;`}>
+                <DsField css={css`margin: 0;`}>
                   <DsLabel htmlFor="podcast-funding" hint="Optional">Support link</DsLabel>
                   <DsInput id="podcast-funding" value={podcast.funding?.url || ''} placeholder="https://ko-fi.com/…" onChange={event => setShow({ funding: { url: event.target.value, label: podcast.funding?.label || '' } })} />
                 </DsField>
-                <DsField css={css`margin-top: 0;`}>
+                <DsField css={css`margin: 0;`}>
                   <DsLabel htmlFor="podcast-funding-label" hint="Optional">Its label</DsLabel>
                   <DsInput id="podcast-funding-label" value={podcast.funding?.label || ''} placeholder="Support the show" maxLength={60} onChange={event => setShow({ funding: { url: podcast.funding?.url || '', label: event.target.value } })} />
                 </DsField>
@@ -764,7 +885,7 @@ function PodcastEditor({ user }) {
               <DsSwitch checked={podcast.locked} onChange={locked => setShow({ locked })} aria-label="Lock the feed" />
             </DsTile>
             <DsTile>
-              <DsField css={css`margin-top: 0;`}>
+              <DsField css={css`margin: 0;`}>
                 <DsLabel htmlFor="podcast-apple-verify" hint="Optional">Apple verification code</DsLabel>
                 <DsInput id="podcast-apple-verify" value={podcast.appleVerify} placeholder="From Podcasts Connect, when you move a show" onChange={event => setShow({ appleVerify: event.target.value })} />
               </DsField>
@@ -777,7 +898,7 @@ function PodcastEditor({ user }) {
               <DsSwitch checked={podcast.complete} onChange={complete => setShow({ complete })} aria-label="The show has ended" />
             </DsTile>
             <DsTile>
-              <DsField css={css`margin-top: 0;`}>
+              <DsField css={css`margin: 0;`}>
                 <DsLabel htmlFor="podcast-new-feed" hint="Only if you’re leaving">Move the show to another host</DsLabel>
                 <DsInput id="podcast-new-feed" value={podcast.newFeedUrl || ''} placeholder="https://… the new feed address" onChange={event => setShow({ newFeedUrl: event.target.value })} />
               </DsField>
@@ -794,6 +915,7 @@ function PodcastEditor({ user }) {
       </DsSection>
 
       <DsSection
+        id="preview"
         title="Preview"
         description="How the Podcast section looks on your profile. Press play."
         action={
@@ -817,7 +939,7 @@ function PodcastEditor({ user }) {
           )}
         </div>
       </DsSection>
-    </>
+    </div>
   )
 }
 

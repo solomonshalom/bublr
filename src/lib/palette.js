@@ -1,7 +1,7 @@
 import { THEME_IDS } from './profile-themes'
 
 /**
- * The dashboard's look, a per-device choice (Settings → Layout & Theme).
+ * The dashboard's look, a per-device choice (Customize → Layout & Theme).
  * It applies only to Bublr's own app pages (dashboard, onboarding), never to
  * writers' profiles, which have their own theme.
  */

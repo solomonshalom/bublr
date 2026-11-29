@@ -14,5 +14,5 @@ export default function SettingsIndex() {
 }
 
 SettingsIndex.getLayout = function SettingsIndexLayout(page) {
-  return <DashboardLayout pageTitle="Settings">{page}</DashboardLayout>
+  return <DashboardLayout pageTitle="Customize">{page}</DashboardLayout>
 }

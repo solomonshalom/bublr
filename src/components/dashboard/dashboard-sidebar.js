@@ -10,6 +10,8 @@ import UpgradeCard from './upgrade-card'
 import Kbd from './kbd'
 
 const sidebarStyle = css`
+  /* One left edge for everything in the sidebar: logo, text, icons, cards and buttons */
+  --sb-gutter: 1rem;
   display: flex;
   flex-direction: column;
   width: var(--sidebar-width);
@@ -43,7 +45,7 @@ const headerStyle = css`
   display: flex;
   align-items: center;
   height: var(--page-header-height);
-  padding: 0 0.85rem;
+  padding: 0 var(--sb-gutter);
   border-bottom: 1px dashed var(--border-dashed);
   background: var(--muted);
 `
@@ -76,7 +78,7 @@ const contentStyle = css`
   flex-direction: column;
   justify-content: space-between;
   gap: 1.25rem;
-  padding: 1rem 0.6rem;
+  padding: 1.1rem 0 1rem 0;
   overflow-y: auto;
   min-height: 0;
 `
@@ -84,13 +86,14 @@ const contentStyle = css`
 const topGroupStyle = css`
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.1rem;
 `
 
 const bottomGroupStyle = css`
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  padding: 0 var(--sb-gutter);
 `
 
 const hintRowStyle = css`
@@ -102,7 +105,6 @@ const hintRowStyle = css`
   flex-wrap: wrap;
   gap: 0.45rem 0.6rem;
   align-items: center;
-  padding: 0 0.6rem;
   font-size: 0.75rem;
   color: var(--grey-3);
 `
@@ -114,7 +116,7 @@ const hintItemStyle = css`
 `
 
 const footerStyle = css`
-  padding: 0.65rem 0.6rem;
+  padding: 0.65rem var(--sb-gutter);
   border-top: 1px dashed var(--border-dashed);
   background: var(--muted);
 `
@@ -168,7 +170,7 @@ const BentoLogo = () => (
   <img src="/images/logo-bento-emoji.png" alt="Bublr" />
 )
 
-export default function DashboardSidebar({ open, mobileOpen, onCloseMobile, uid, email }) {
+export default function DashboardSidebar({ open, mobileOpen, onCloseMobile, uid }) {
   return (
     <>
       <div
@@ -192,7 +194,7 @@ export default function DashboardSidebar({ open, mobileOpen, onCloseMobile, uid,
 
         <div css={contentStyle}>
           <div css={topGroupStyle}>
-            <WelcomeUser uid={uid} email={email} />
+            <WelcomeUser uid={uid} />
             <SidebarNav />
           </div>
 

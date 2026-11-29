@@ -16,7 +16,7 @@ function CustomizationContent() {
 
   return (
     <>
-      <PageHeader title="Customization" onToggleSidebar={toggle} />
+      <PageHeader title="Profile" onToggleSidebar={toggle} />
       <DashboardBody>
         <ProfileEditor uid={user?.uid} authEmail={user?.email} section="customization" />
       </DashboardBody>
@@ -29,5 +29,5 @@ export default function SettingsCustomization() {
 }
 
 SettingsCustomization.getLayout = function SettingsCustomizationLayout(page) {
-  return <DashboardLayout pageTitle="Customization">{page}</DashboardLayout>
+  return <DashboardLayout pageTitle="Profile">{page}</DashboardLayout>
 }

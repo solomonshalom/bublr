@@ -1,19 +1,23 @@
 /** @jsxImportSource @emotion/react */
 import Link from 'next/link'
 import { useRouter } from 'next/router'
+import { useEffect, useState } from 'react'
 import { css } from '@emotion/react'
 
+import { useSidebar } from './dashboard-layout'
+import { PODCAST_PATH, PODCAST_SECTIONS, PODCAST_SECTION_EVENT, sectionScrollOffset } from './podcast-sections'
+
+/* Rows run edge to edge; their icons and text sit on the sidebar's one gutter (--sb-gutter) */
 const navWrapStyle = css`
   display: flex;
   flex-direction: column;
-  margin: 0 -0.6rem;
 `
 
 const linkStyle = css`
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  padding: 0.55rem 0.95rem;
+  padding: 0.55rem var(--sb-gutter);
   font-size: 0.9rem;
   color: var(--grey-3);
   text-decoration: none;
@@ -56,7 +60,7 @@ const activeLinkStyle = css`
 /* A quiet label over each group of settings, in the section-title style */
 const groupLabelStyle = css`
   margin: 1.1rem 0 0.45rem 0;
-  padding: 0 0.95rem;
+  padding: 0 var(--sb-gutter);
   font-size: 0.68rem;
   font-weight: 500;
   color: var(--grey-3);
@@ -68,11 +72,14 @@ const firstGroupLabelStyle = css`
   margin-top: 0.3rem;
 `
 
+/* The chevron sits in an icon-sized box, so "Back to Dashboard" starts where the labels below start */
 const backLinkStyle = css`
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
-  gap: 0.4rem;
-  margin: 0 0 0.65rem 0.6rem;
+  gap: 0.65rem;
+  margin: 0 0 0.65rem 0;
+  padding: 0 var(--sb-gutter);
   font-size: 0.78rem;
   color: var(--grey-3);
   text-decoration: none;
@@ -85,6 +92,125 @@ const backLinkStyle = css`
 
   svg {
     flex-shrink: 0;
+    width: 16px;
+  }
+`
+
+/* Podcast: a row that opens into its page's sections */
+const groupRowStyle = css`
+  position: relative;
+  display: flex;
+  flex-direction: column;
+`
+
+const groupLinkStyle = css`
+  padding-right: calc(var(--sb-gutter) + 1.6rem);
+`
+
+const groupToggleStyle = css`
+  position: absolute;
+  top: 50%;
+  right: calc(var(--sb-gutter) - 0.35rem);
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--grey-3);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+
+  &:hover {
+    background: var(--accent-soft);
+    color: var(--accent-foreground);
+  }
+
+  svg {
+    transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  &[aria-expanded='true'] svg {
+    transform: rotate(90deg);
+  }
+`
+
+/* Opens by animating the row track from 0 to its height; hidden links can't be tabbed to */
+const subWrapStyle = css`
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 220ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 220ms;
+
+  &[data-open='true'] {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition: grid-template-rows 220ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s;
+  }
+
+  & > div {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &[data-open='true'] {
+      transition: none;
+    }
+  }
+`
+
+/* A dashed guide runs down from the Podcast icon; the sub-links line up with the labels */
+const subListStyle = css`
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0.3rem 0 0.45rem 0;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0.3rem;
+    bottom: 0.45rem;
+    left: calc(var(--sb-gutter) + 7.5px);
+    border-left: 1px dashed var(--border-dashed);
+  }
+`
+
+const subLinkStyle = css`
+  position: relative;
+  display: block;
+  padding: 0.3rem var(--sb-gutter) 0.3rem calc(var(--sb-gutter) + 16px + 0.65rem);
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--grey-3);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+
+  &:hover {
+    background: var(--accent-soft);
+    color: var(--accent-foreground);
+  }
+
+  &[aria-current='location'] {
+    color: var(--accent-foreground);
+    font-weight: 500;
+  }
+
+  &[aria-current='location']::before {
+    content: '';
+    position: absolute;
+    top: 0.3rem;
+    bottom: 0.3rem;
+    left: calc(var(--sb-gutter) + 7px);
+    border-left: 2px solid var(--accent-foreground);
+    border-radius: 1px;
   }
 `
 
@@ -199,17 +325,24 @@ const LayoutIcon = () => (
   </svg>
 )
 
+const ChevronRightIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <polyline points="9 18 15 12 9 6" />
+  </svg>
+)
+
 const ChevronLeftIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <polyline points="15 18 9 12 15 6" />
   </svg>
 )
 
+// Podcast (with its sections) goes right after Posts; see PodcastGroup
+const postsLink = { href: '/dashboard', label: 'Posts', icon: <PostsIcon />, matchExact: true }
 const mainLinks = [
-  { href: '/dashboard', label: 'Posts', icon: <PostsIcon />, matchExact: true },
   { href: '/dashboard/list', label: 'Reading List', icon: <ListIcon /> },
   { href: '/dashboard/subscribers', label: 'Subscribers', icon: <UsersIcon /> },
-  { href: '/dashboard/settings', label: 'Settings', icon: <SettingsIcon /> },
+  { href: '/dashboard/settings', label: 'Customize', icon: <SettingsIcon /> },
 ]
 
 // Settings in three groups, so the list reads at a glance
@@ -218,7 +351,7 @@ const settingsGroups = [
     label: 'Your home',
     links: [
       { href: '/dashboard/settings/personal', label: 'Personal', icon: <PersonalIcon /> },
-      { href: '/dashboard/settings/customization', label: 'Customization', icon: <CustomizationIcon /> },
+      { href: '/dashboard/settings/customization', label: 'Profile', icon: <CustomizationIcon /> },
       { href: '/dashboard/settings/layout', label: 'Layout & Theme', icon: <LayoutIcon /> },
     ],
   },
@@ -227,7 +360,6 @@ const settingsGroups = [
     links: [
       { href: '/dashboard/settings/gallery', label: 'Gallery', icon: <GalleryIcon /> },
       { href: '/dashboard/settings/music', label: 'Music', icon: <MusicIcon /> },
-      { href: '/dashboard/settings/podcast', label: 'Podcast', icon: <PodcastIcon /> },
       { href: '/dashboard/settings/shop', label: 'Shop', icon: <ShopIcon /> },
       { href: '/dashboard/settings/map', label: 'Map', icon: <MapIcon /> },
     ],
@@ -241,13 +373,122 @@ const settingsGroups = [
   },
 ]
 
+/** Which of the podcast page's sections is at the top of the window (scroll-spy for the sub-links). */
+function useCurrentPodcastSection(active) {
+  const [current, setCurrent] = useState(null)
+
+  useEffect(() => {
+    if (!active) {
+      setCurrent(null)
+      return undefined
+    }
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const present = PODCAST_SECTIONS.map(section => document.getElementById(section.id)).filter(Boolean)
+      if (!present.length) return setCurrent(null)
+      const line = sectionScrollOffset() + 8
+      let found = present[0]
+      for (const el of present) if (el.getBoundingClientRect().top <= line) found = el
+      // At the bottom of the page the last sections can't reach the line: take the lowest one in view
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
+      if (atBottom) {
+        for (const el of present) if (el.getBoundingClientRect().top < window.innerHeight * 0.6) found = el
+      }
+      setCurrent(found.id)
+    }
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    // The sections appear once the page has loaded its data
+    const main = document.querySelector('main')
+    const observer = main && typeof MutationObserver !== 'undefined' ? new MutationObserver(schedule) : null
+    observer?.observe(main, { childList: true, subtree: true })
+    return () => {
+      if (frame) cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+      observer?.disconnect()
+    }
+  }, [active])
+
+  return [current, setCurrent]
+}
+
+/** Podcast in the main menu: opens into the sections of the podcast page. */
+function PodcastGroup() {
+  const router = useRouter()
+  const { setOpenMobile } = useSidebar()
+  const onPage = router.pathname === PODCAST_PATH
+  const [open, setOpen] = useState(onPage)
+  const [current, setCurrent] = useCurrentPodcastSection(onPage)
+
+  useEffect(() => {
+    if (onPage) setOpen(true)
+  }, [onPage])
+
+  const goTo = (event, id) => {
+    // On the page already: let it unfold and glide to the section (a plain hash link would jump)
+    if (!onPage || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    setCurrent(id)
+    setOpenMobile(false)
+    window.dispatchEvent(new CustomEvent(PODCAST_SECTION_EVENT, { detail: id }))
+  }
+
+  return (
+    <>
+      <div css={groupRowStyle}>
+        <Link href={PODCAST_PATH}>
+          <a css={[linkStyle, groupLinkStyle, onPage && activeLinkStyle]} aria-current={onPage ? 'page' : undefined}>
+            <PodcastIcon />
+            Podcast
+          </a>
+        </Link>
+        <button
+          type="button"
+          css={groupToggleStyle}
+          aria-expanded={open}
+          aria-controls="sidebar-podcast-sections"
+          aria-label={open ? 'Hide podcast sections' : 'Show podcast sections'}
+          onClick={() => setOpen(value => !value)}
+        >
+          <ChevronRightIcon />
+        </button>
+      </div>
+      <div css={subWrapStyle} data-open={open ? 'true' : 'false'} id="sidebar-podcast-sections">
+        <div>
+          <ul css={subListStyle}>
+            {PODCAST_SECTIONS.map(section => (
+              <li key={section.id}>
+                <Link href={`${PODCAST_PATH}#${section.id}`}>
+                  <a
+                    css={subLinkStyle}
+                    aria-current={onPage && current === section.id ? 'location' : undefined}
+                    onClick={event => goTo(event, section.id)}
+                  >
+                    {section.label}
+                  </a>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </>
+  )
+}
+
 export default function SidebarNav() {
   const router = useRouter()
   const inSettings = router.pathname.startsWith('/dashboard/settings')
 
   if (inSettings) {
     return (
-      <nav css={css`display: flex; flex-direction: column;`} aria-label="Settings">
+      <nav css={css`display: flex; flex-direction: column;`} aria-label="Customize">
         <Link href="/dashboard">
           <a css={backLinkStyle}>
             <ChevronLeftIcon />
@@ -276,22 +517,26 @@ export default function SidebarNav() {
     )
   }
 
+  const mainLink = link => {
+    const isActive = link.matchExact
+      ? router.pathname === link.href
+      : router.pathname.startsWith(link.href)
+
+    return (
+      <Link key={link.href} href={link.href}>
+        <a css={[linkStyle, isActive && activeLinkStyle]} aria-current={isActive ? 'page' : undefined}>
+          {link.icon}
+          {link.label}
+        </a>
+      </Link>
+    )
+  }
+
   return (
     <nav css={navWrapStyle} aria-label="Dashboard">
-      {mainLinks.map(link => {
-        const isActive = link.matchExact
-          ? router.pathname === link.href
-          : router.pathname.startsWith(link.href)
-
-        return (
-          <Link key={link.href} href={link.href}>
-            <a css={[linkStyle, isActive && activeLinkStyle]}>
-              {link.icon}
-              {link.label}
-            </a>
-          </Link>
-        )
-      })}
+      {mainLink(postsLink)}
+      <PodcastGroup />
+      {mainLinks.map(mainLink)}
     </nav>
   )
 }

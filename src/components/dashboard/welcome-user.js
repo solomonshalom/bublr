@@ -5,16 +5,21 @@ import { useDocumentData } from 'react-firebase-hooks/firestore'
 
 import { firestore } from '../../lib/firebase'
 
+/* Name, link and address stacked on the sidebar's gutter, evenly spaced */
 const wrapStyle = css`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
   font-size: 0.825rem;
   color: var(--grey-3);
-  line-height: 1.55;
-  padding: 0.5rem 0.6rem 0.85rem 0.6rem;
+  line-height: 1.4;
+  padding: 0 var(--sb-gutter, 1rem);
 `
 
 const nameStyle = css`
+  margin: 0;
   color: var(--grey-4);
-  margin-bottom: 0.25rem;
   font-weight: 500;
   font-size: 0.875rem;
 `
@@ -30,7 +35,6 @@ const linkStyle = css`
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  margin-top: 0.2rem;
   color: var(--accent-foreground);
   text-decoration: none;
   font-size: 0.8rem;
@@ -44,7 +48,7 @@ const addressRowStyle = css`
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  margin-top: 0.5rem;
+  margin-top: 0.1rem;
   flex-wrap: wrap;
 `
 

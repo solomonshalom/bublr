@@ -3,7 +3,7 @@
  * with audio. The post is the episode's page, its show notes, the email
  * subscribers get and the item in the podcast feed.
  *
- *   users/<uid>.podcast      the show (written by /dashboard/settings/podcast,
+ *   users/<uid>.podcast      the show (written by /dashboard/podcast,
  *                            normalised again whenever it's read, because user
  *                            documents can be written by anyone):
  *     { title, description, author, cover, category, subcategory, explicit,

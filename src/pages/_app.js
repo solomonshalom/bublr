@@ -18,7 +18,7 @@ const App = ({ Component, pageProps }) => {
   const getLayout = Component.getLayout || ((page) => page)
   const router = useRouter()
 
-  // The dashboard's look (Settings → Layout & Theme), only on app pages
+  // The dashboard's look (Customize → Layout & Theme), only on app pages
   const [paletteFont, setPaletteFont] = useState(null)
   useStylesheet(paletteFont)
   useEffect(() => {

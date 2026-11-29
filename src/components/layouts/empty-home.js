@@ -15,7 +15,7 @@ const STEPS = [
   { emoji: '✍️', label: 'Write a post', href: '/dashboard' },
   { emoji: '📷', label: 'Add photos', href: '/dashboard/settings/gallery' },
   { emoji: '🎵', label: 'Add music', href: '/dashboard/settings/music' },
-  { emoji: '🎙️', label: 'Start a podcast', href: '/dashboard/settings/podcast' },
+  { emoji: '🎙️', label: 'Start a podcast', href: '/dashboard/podcast' },
   { emoji: '📍', label: 'Pin places', href: '/dashboard/settings/map' },
   { emoji: '🎨', label: 'Layout & colours', href: '/dashboard/settings/layout' },
 ]

@@ -831,7 +831,7 @@ export function EpisodeSettings({ post, userdata, audioRef, contentHtml, onInser
             <DsTile>
               <p css={tileHint}>
                 Name your show and add its cover so podcast apps can list it:{' '}
-                <Link href="/dashboard/settings/podcast">
+                <Link href="/dashboard/podcast">
                   <a css={css`color: var(--accent-foreground);`}>Podcast settings</a>
                 </Link>
               </p>

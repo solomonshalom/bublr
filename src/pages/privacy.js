@@ -277,7 +277,7 @@ const sections = [
           deleted.
         </p>
         <p>
-          <strong>Deleting your account</strong> (Settings → Advanced) removes your profile, posts and drafts, subscriber
+          <strong>Deleting your account</strong> (Customize → Advanced) removes your profile, posts and drafts, subscriber
           list, shop orders, API keys, guest book, notifications, follows and likes. Some things aren’t removed
           automatically:
         </p>

@@ -63,6 +63,12 @@ module.exports = {
         destination: '/comeback',
         permanent: false,
       },
+      // The podcast moved out of settings, into the main sidebar under Posts
+      {
+        source: '/dashboard/settings/podcast',
+        destination: '/dashboard/podcast',
+        permanent: false,
+      },
     ]
   },
   // Same-origin routes to the map's tile and search services. The map tries
