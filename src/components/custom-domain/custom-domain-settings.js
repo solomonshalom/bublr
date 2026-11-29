@@ -8,6 +8,8 @@ import { authedFetch } from '../../lib/authed-fetch'
 import { useI18n } from '../../lib/i18n'
 import { parseDomainInput } from '../../lib/custom-domains'
 import Spinner from '../spinner'
+import DsButton from '../dashboard/ds-button'
+import { DsTray, DsTile } from '../dashboard/ds-section'
 
 /**
  * Settings → Advanced → Custom domain. Subscribe, connect a domain (with its
@@ -23,18 +25,19 @@ const POLL_HTTPS_MS = 10 * 1000
 const POLL_FAST_FOR_MS = 5 * 60 * 1000
 const POLL_STOP_AFTER_MS = 30 * 60 * 1000
 
-const SectionHeader = ({ children }) => (
+// Looks like DsSection's title: grey, with the dashed rule above it. `first` drops the rule.
+const SectionHeader = ({ children, first = false }) => (
   <h3
     css={css`
       font-family: 'Inter', sans-serif;
-      font-size: 0.72rem;
+      font-size: 0.78rem;
       font-weight: 500;
-      color: var(--accent-foreground);
-      margin: 2rem 0 1.1rem 0;
-      padding-bottom: 0.6rem;
-      border-bottom: 1px dashed var(--border-dashed);
+      color: var(--grey-3);
+      margin: ${first ? '0' : '2rem'} 0 1.1rem 0;
+      padding-top: ${first ? '0' : '1.75rem'};
+      border-top: ${first ? 'none' : '1px dashed var(--border-dashed)'};
       text-transform: uppercase;
-      letter-spacing: 0.09em;
+      letter-spacing: 0.08em;
     `}
   >
     {children}
@@ -657,79 +660,40 @@ export default function CustomDomainSettings({ userId, userName, renderProExtras
               </p>
             </div>
           ) : null}
-          <div
-            css={css`
-              position: relative;
-              background: #dd814c;
-              background: linear-gradient(315deg, #dd814c, #bc3c00);
-              border-radius: 0.75rem;
-              padding: 1.25rem;
-              color: white;
-              margin-bottom: 1rem;
-              overflow: hidden;
-
-            `}
-          >
-            <div css={css`position: relative; z-index: 1;`}>
-              <h4 css={css`margin: 0 0 0.5rem 0; font-size: 1rem; font-weight: 600; color: white;`}>Upgrade to Custom Domain</h4>
-              <p css={css`font-size: 0.85rem; margin: 0 0 1rem 0; opacity: 0.9;`}>
-                Use your own domain (e.g., blog.yoursite.com) and customize the &quot;Made with Bublr&quot; footer text.
-              </p>
-
-              {!emailFromAuth && (
-                <div css={css`margin-bottom: 1rem;`}>
+          {/* Same parts as the Pro + Shop card on the Shop page */}
+          <DsTray css={css`margin-bottom: 1rem;`}>
+            <DsTile>
+              <div css={css`display: flex; flex-direction: column; gap: 0.9rem;`}>
+                <div css={css`display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap;`}>
+                  <span css={css`font-size: 1rem; font-weight: 500; color: var(--grey-5);`}>Upgrade to Custom Domain</span>
+                  <span css={css`font-size: 0.85rem; color: var(--grey-3);`}>
+                    <strong css={css`font-size: 1.1rem; font-weight: 500; color: var(--grey-5);`}>$2</strong> / month
+                  </span>
+                </div>
+                <p css={css`margin: 0; font-size: 0.82rem; color: var(--grey-4); line-height: 1.5;`}>
+                  Use your own domain (e.g., blog.yoursite.com) and customize the &quot;Made with Bublr&quot; footer text.
+                </p>
+                {!emailFromAuth && (
                   <input
                     type="email"
                     value={userEmail}
                     onChange={e => setUserEmail(e.target.value)}
                     placeholder="Enter your email for billing"
-                    css={css`
-                      width: 100%;
-                      padding: 0.6rem 0.75rem;
-                      border: none;
-                      border-radius: 0.5rem;
-                      font-size: 0.85rem;
-                      background: rgba(255, 255, 255, 0.9);
-                      color: #333;
-                      &::placeholder {
-                        color: #999;
-                      }
-                      &:focus {
-                        outline: none;
-                        background: white;
-                      }
-                    `}
+                    css={inputStyle}
                   />
+                )}
+                <div>
+                  <DsButton
+                    variant="accent"
+                    onClick={subscribe}
+                    disabled={busy === 'subscribe' || (!emailFromAuth && !userEmail.includes('@'))}
+                  >
+                    {busy === 'subscribe' ? 'Loading...' : 'Subscribe'}
+                  </DsButton>
                 </div>
-              )}
-
-              <div css={css`display: flex; align-items: center; justify-content: space-between;`}>
-                <span css={css`font-size: 1.25rem; font-weight: 700;`}>$2/month</span>
-                <button
-                  onClick={subscribe}
-                  disabled={busy === 'subscribe' || (!emailFromAuth && !userEmail.includes('@'))}
-                  css={css`
-                    background: white;
-                    color: #bc3c00;
-                    border: none;
-                    padding: 0.6rem 1.25rem;
-                    border-radius: 0.5rem;
-                    font-weight: 600;
-                    font-size: 0.85rem;
-                    cursor: pointer;
-                    transition: all 0.2s ease;
-                    opacity: ${busy === 'subscribe' || (!emailFromAuth && !userEmail.includes('@')) ? 0.7 : 1};
-                    &:hover:not(:disabled) {
-                      transform: translateY(-1px);
-                      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-                    }
-                  `}
-                >
-                  {busy === 'subscribe' ? 'Loading...' : 'Subscribe'}
-                </button>
               </div>
-            </div>
-          </div>
+            </DsTile>
+          </DsTray>
         </>
       ) : (
         <>

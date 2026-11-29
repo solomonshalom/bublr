@@ -114,7 +114,7 @@ function AddressRow({ username }) {
   )
 }
 
-export default function WelcomeUser({ uid, email }) {
+export default function WelcomeUser({ uid }) {
   const [user] = useDocumentData(
     uid ? firestore.collection('users').doc(uid) : null
   )
@@ -132,7 +132,6 @@ export default function WelcomeUser({ uid, email }) {
         Welcome back, {firstName}
         {isPro && <span css={proBadgeStyle} aria-label="Pro">*</span>}
       </p>
-      {email && <p>email: {email}</p>}
       {username && (
         <a
           // ?v skips the profile's short CDN cache so you see your latest edits

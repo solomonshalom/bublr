@@ -53,6 +53,21 @@ const activeLinkStyle = css`
   }
 `
 
+/* A quiet label over each group of settings, in the section-title style */
+const groupLabelStyle = css`
+  margin: 1.1rem 0 0.45rem 0;
+  padding: 0 0.95rem;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--grey-3);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+`
+
+const firstGroupLabelStyle = css`
+  margin-top: 0.3rem;
+`
+
 const backLinkStyle = css`
   display: inline-flex;
   align-items: center;
@@ -197,17 +212,33 @@ const mainLinks = [
   { href: '/dashboard/settings', label: 'Settings', icon: <SettingsIcon /> },
 ]
 
-const settingsLinks = [
-  { href: '/dashboard/settings/personal', label: 'Personal', icon: <PersonalIcon /> },
-  { href: '/dashboard/settings/customization', label: 'Customization', icon: <CustomizationIcon /> },
-  { href: '/dashboard/settings/layout', label: 'Layout & Theme', icon: <LayoutIcon /> },
-  { href: '/dashboard/settings/gallery', label: 'Gallery', icon: <GalleryIcon /> },
-  { href: '/dashboard/settings/music', label: 'Music', icon: <MusicIcon /> },
-  { href: '/dashboard/settings/podcast', label: 'Podcast', icon: <PodcastIcon /> },
-  { href: '/dashboard/settings/shop', label: 'Shop', icon: <ShopIcon /> },
-  { href: '/dashboard/settings/map', label: 'Map', icon: <MapIcon /> },
-  { href: '/dashboard/settings/advanced', label: 'Advanced', icon: <AdvancedIcon /> },
-  { href: '/dashboard/settings/developer', label: 'Developer', icon: <DeveloperIcon /> },
+// Settings in three groups, so the list reads at a glance
+const settingsGroups = [
+  {
+    label: 'Your home',
+    links: [
+      { href: '/dashboard/settings/personal', label: 'Personal', icon: <PersonalIcon /> },
+      { href: '/dashboard/settings/customization', label: 'Customization', icon: <CustomizationIcon /> },
+      { href: '/dashboard/settings/layout', label: 'Layout & Theme', icon: <LayoutIcon /> },
+    ],
+  },
+  {
+    label: 'Sections',
+    links: [
+      { href: '/dashboard/settings/gallery', label: 'Gallery', icon: <GalleryIcon /> },
+      { href: '/dashboard/settings/music', label: 'Music', icon: <MusicIcon /> },
+      { href: '/dashboard/settings/podcast', label: 'Podcast', icon: <PodcastIcon /> },
+      { href: '/dashboard/settings/shop', label: 'Shop', icon: <ShopIcon /> },
+      { href: '/dashboard/settings/map', label: 'Map', icon: <MapIcon /> },
+    ],
+  },
+  {
+    label: 'Account',
+    links: [
+      { href: '/dashboard/settings/advanced', label: 'Advanced', icon: <AdvancedIcon /> },
+      { href: '/dashboard/settings/developer', label: 'Developer', icon: <DeveloperIcon /> },
+    ],
+  },
 ]
 
 export default function SidebarNav() {
@@ -223,19 +254,24 @@ export default function SidebarNav() {
             Back to Dashboard
           </a>
         </Link>
-        <div css={navWrapStyle}>
-          {settingsLinks.map(link => {
-            const isActive = router.pathname === link.href
-            return (
-              <Link key={link.href} href={link.href}>
-                <a css={[linkStyle, isActive && activeLinkStyle]}>
-                  {link.icon}
-                  {link.label}
-                </a>
-              </Link>
-            )
-          })}
-        </div>
+        {settingsGroups.map((group, i) => (
+          <div key={group.label} css={css`display: contents;`}>
+            <p css={[groupLabelStyle, i === 0 && firstGroupLabelStyle]}>{group.label}</p>
+            <div css={navWrapStyle}>
+              {group.links.map(link => {
+                const isActive = router.pathname === link.href
+                return (
+                  <Link key={link.href} href={link.href}>
+                    <a css={[linkStyle, isActive && activeLinkStyle]} aria-current={isActive ? 'page' : undefined}>
+                      {link.icon}
+                      {link.label}
+                    </a>
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
     )
   }

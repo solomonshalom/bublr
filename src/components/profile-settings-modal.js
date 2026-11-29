@@ -92,18 +92,19 @@ const StyledLabel = props => (
   </label>
 )
 
-const SectionHeader = ({ children }) => (
+// Looks like DsSection's title: grey, with the dashed rule above it. `first` drops the rule.
+const SectionHeader = ({ children, first = false }) => (
   <h3
     css={css`
       font-family: 'Inter', sans-serif;
-      font-size: 0.72rem;
+      font-size: 0.78rem;
       font-weight: 500;
-      color: var(--accent-foreground);
-      margin: 2rem 0 1.1rem 0;
-      padding-bottom: 0.6rem;
-      border-bottom: 1px dashed var(--border-dashed);
+      color: var(--grey-3);
+      margin: ${first ? '0' : '2rem'} 0 1.1rem 0;
+      padding-top: ${first ? '0' : '1.75rem'};
+      border-top: ${first ? 'none' : '1px dashed var(--border-dashed)'};
       text-transform: uppercase;
-      letter-spacing: 0.09em;
+      letter-spacing: 0.08em;
     `}
   >
     {children}
@@ -2039,7 +2040,7 @@ function Editor({ user, section }) {
       >
         <div data-settings-section="personal">
         {/* Basic Info Section */}
-        <SectionHeader>{t('profileSettings.basicInfo')}</SectionHeader>
+        <SectionHeader first>{t('profileSettings.basicInfo')}</SectionHeader>
 
         {/* Profile Picture Upload */}
         <ProfilePictureUpload
@@ -2052,7 +2053,7 @@ function Editor({ user, section }) {
 
         <div data-settings-section="customization">
         {/* Banner & Avatar Frame Section */}
-        <SectionHeader>{t('profileSettings.bannerAvatarFrame')}</SectionHeader>
+        <SectionHeader first>{t('profileSettings.bannerAvatarFrame')}</SectionHeader>
 
         {/* Banner Upload */}
         <div css={css`margin-bottom: 1.5rem;`}>

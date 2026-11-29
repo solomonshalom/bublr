@@ -1,5 +1,3 @@
-/** @jsxImportSource @emotion/react */
-import { css } from '@emotion/react'
 import { useAuthState } from 'react-firebase-hooks/auth'
 
 import { auth } from '../../../lib/firebase'
@@ -11,22 +9,7 @@ import DashboardLayout, {
   useSidebar,
 } from '../../../components/dashboard/dashboard-layout'
 import PageHeader from '../../../components/dashboard/page-header'
-
-const introStyle = css`
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin: 0.25rem 0 1.5rem 0;
-  color: var(--grey-3);
-  font-size: 0.85rem;
-`
-
-const introTitleStyle = css`
-  color: var(--grey-4);
-  font-size: 0.95rem;
-`
+import { DsSection } from '../../../components/dashboard/ds-section'
 
 function DeveloperContent() {
   const { toggle } = useSidebar()
@@ -37,11 +20,10 @@ function DeveloperContent() {
       <PageHeader title="Developer" onToggleSidebar={toggle} />
       <DashboardBody>
         <LoadingContainer isLoading={!user}>
-          <div css={introStyle}>
-            <span css={introTitleStyle}>API Keys</span>
-            <span>Use these to programmatically access your Bublr posts.</span>
-          </div>
-          {user && <ApiKeyManager userId={user.uid} />}
+          {/* The manager's own first line says what keys are for */}
+          <DsSection title="API keys">
+            {user && <ApiKeyManager userId={user.uid} />}
+          </DsSection>
         </LoadingContainer>
       </DashboardBody>
     </>

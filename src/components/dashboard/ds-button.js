@@ -137,6 +137,11 @@ const variants = {
     border-bottom-width: 2px;
     box-shadow: var(--chord-shadow-sm);
 
+    /* The accent is light lavender in dark mode, so the label goes dark */
+    [data-theme='dark'] & {
+      color: #15162e;
+    }
+
     &:hover:not(:disabled) {
       background: var(--accent-hover);
       border-color: var(--accent-hover);

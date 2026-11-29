@@ -23,25 +23,7 @@ const titleStyle = css`
 `
 
 const descStyle = css`
-  margin-bottom: 0.5rem;
-`
-
-const featureListStyle = css`
-  list-style: none;
-  margin: 0 0 0.65rem 0;
-  padding: 0;
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin: 0.2rem 0;
-  }
-
-  svg {
-    flex-shrink: 0;
-    color: var(--grey-3);
-  }
+  margin-bottom: 0.6rem;
 `
 
 const buttonStyle = css`
@@ -64,12 +46,6 @@ const buttonStyle = css`
   }
 `
 
-const CheckIcon = () => (
-  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <polyline points="20 6 9 17 4 12" />
-  </svg>
-)
-
 export default function UpgradeCard({ uid }) {
   const [user] = useDocumentData(
     uid ? firestore.collection('users').doc(uid) : null
@@ -84,10 +60,6 @@ export default function UpgradeCard({ uid }) {
       <p css={descStyle}>
         Bring your own domain and personalize your footer.
       </p>
-      <ul css={featureListStyle}>
-        <li><CheckIcon /> Custom Domain</li>
-        <li><CheckIcon /> Personalized Footer</li>
-      </ul>
       {/* The domain settings live on the Advanced settings page */}
       <Link href="/dashboard/settings/advanced">
         <a css={buttonStyle}>Upgrade — $2/mo</a>
