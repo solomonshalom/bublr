@@ -195,7 +195,7 @@ export default function DashboardSidebar({ open, mobileOpen, onCloseMobile, uid 
         <div css={contentStyle}>
           <div css={topGroupStyle}>
             <WelcomeUser uid={uid} />
-            <SidebarNav />
+            <SidebarNav uid={uid} />
           </div>
 
           <div css={bottomGroupStyle}>

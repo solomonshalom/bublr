@@ -1,5 +1,6 @@
 import firebase, { firestore } from '../../../lib/firebase'
 import { getUserByID } from '../../../lib/db'
+import { isSuspended } from '../../../lib/admin/marks'
 import { cleanEmail, normalizeAudio, normalizePodcast, plainText, podcastForSaving, postAudio, slugify } from '../../../lib/podcast'
 import { parsePodcastFeed, readLock } from '../../../lib/podcast-feed'
 import { moderateContent } from '../../../lib/publishing'
@@ -81,6 +82,11 @@ export default async function handler(req, res) {
     user = await getUserByID(uid)
   } catch (_) {
     return res.status(404).json({ error: 'Finish setting up your account first.' })
+  }
+
+  // Suspended from the admin console (lib/admin/marks.js): imports would go live
+  if (isSuspended(user, uid)) {
+    return res.status(403).json({ error: 'This account is suspended, so it can’t publish.', code: 'SUSPENDED' })
   }
 
   // podcast:locked yes = the owner asked hosts not to copy the feed. Only

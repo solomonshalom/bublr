@@ -49,6 +49,11 @@ const SERVER_MANAGED_USER_FIELDS = [
   'shopOrders',
   'hasShopAccess',
   'integrations',
+  // Admin console (lib/admin/marks.js)
+  'suspended',
+  'suspendedAt',
+  'suspensionReason',
+  'suspensionSig',
 ]
 
 function profileFieldsToSave(clientUser) {

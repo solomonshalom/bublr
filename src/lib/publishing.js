@@ -3,6 +3,7 @@ import { htmlToText } from 'html-to-text'
 import { firestore } from './firebase'
 import { notifySubscribersOfPost } from './newsletter-notify'
 import { avatarUrl } from './avatar'
+import { takedownOf, suspensionOf } from './admin/marks'
 
 /**
  * Publishing a post, shared by the dashboard (/api/posts/publish) and the
@@ -121,6 +122,39 @@ async function notifyFollowers(postId, post) {
   }
 }
 
+// Only marks the console signed count (lib/admin/marks.js); anyone can write
+// the fields themselves.
+async function adminRefusal(postId, post) {
+  const takedown = takedownOf(post, postId)
+  if (takedown?.signed) {
+    const reason = takedown.reason || 'Removed by Bublr'
+    return {
+      success: false,
+      published: false,
+      moderated: true,
+      reason,
+      category: 'takedown',
+      message: `Bublr took this post down: ${reason}`,
+    }
+  }
+  if (!post.author) return null
+  const authorDoc = await firestore.collection('users').doc(post.author).get()
+  const author = authorDoc.exists ? authorDoc.data() : null
+  const suspension = suspensionOf(author, post.author)
+  if (suspension?.signed) {
+    const reason = suspension.reason || 'This account is suspended'
+    return {
+      success: false,
+      published: false,
+      moderated: true,
+      reason,
+      category: 'suspended',
+      message: `This account is suspended, so it can't publish: ${reason}`,
+    }
+  }
+  return null
+}
+
 /**
  * Publish (with moderation) or unpublish a post.
  * @param {{ postId: string, publish: boolean }} params
@@ -140,6 +174,11 @@ export async function setPostPublished({ postId, publish }) {
     await postRef.update({ published: false })
     return { success: true, published: false, message: 'Post unpublished' }
   }
+
+  // Bublr's admin console can take a post down or suspend its writer
+  // (lib/admin/actions.js); either way it stays off the site until restored.
+  const refusal = await adminRefusal(postId, post)
+  if (refusal) return refusal
 
   const moderationResult = await moderateContent(post.title, post.content)
 

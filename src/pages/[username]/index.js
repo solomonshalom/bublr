@@ -8,6 +8,7 @@ import { useTheme } from 'next-themes'
 
 import { useLazyAuth } from '../../lib/lazy-auth'
 import { getUserByName } from '../../lib/db'
+import { isSuspended } from '../../lib/admin/marks'
 import { buildProfileProps } from '../../lib/profile-props'
 
 import meta from '../../components/meta'
@@ -1754,6 +1755,8 @@ export async function getServerSideProps({ params, req, res }) {
 
   try {
     const user = await getUserByName(username)
+    // Suspended from the admin console (lib/admin/actions.js)
+    if (isSuspended(user)) return { notFound: true }
     const result = await buildProfileProps(user, { hostWithoutPort })
     setProfileCacheHeaders(res, { writerId: user.id })
     return result

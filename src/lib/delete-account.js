@@ -1,13 +1,14 @@
 import firebase, { firestore } from './firebase'
 import { releaseDomains } from './custom-domains-server'
+import { forgetAdminSubject } from './admin/audit'
 
 /**
  * Deleting an account: everything a writer made on Bublr goes with them.
  *
  * `deleteAccountData(uid)` removes the user's posts and drafts, profile,
  * subscriber list, API keys, guest book, notifications, follows and likes.
- * Every step can be run again safely, and the profile document goes last, so
- * a request that died halfway can simply be repeated.
+ * Every step can be run again safely, and the profile document goes (nearly)
+ * last, so a request that died halfway can simply be repeated.
  *
  * The Firebase sign-in record itself is removed by the browser afterwards
  * (`user.delete()`); API routes have no admin credentials to do it.
@@ -103,8 +104,12 @@ export async function deleteAccountData(uid) {
     })
   })
 
-  // 8. Last: the profile itself (name, email, bio, subscriber list, billing ids).
+  // 8. The profile itself (name, email, bio, subscriber list, billing ids).
   await userRef.delete()
+
+  // 9. The admin console's record of actions about this writer. After the
+  //    profile, so a flood of junk entries can't keep an account alive.
+  await bestEffort('admin log', () => forgetAdminSubject(uid))
 
   return { posts, hadProfile: userDoc.exists }
 }

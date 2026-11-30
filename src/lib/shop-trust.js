@@ -1,5 +1,6 @@
 import { canSeal, signValues, verifyValues } from './secret-box'
 import { hasActiveShopAccess } from './subscription'
+import { isSuspended } from './admin/marks'
 
 /**
  * User documents can be written without signing in (API routes use the
@@ -33,7 +34,8 @@ export function signShopGrant(uid, subscription) {
 
 /** Server-side: the plan is active and the server granted it. */
 export function hasVerifiedShopAccess(user) {
-  if (!user?.id || !hasActiveShopAccess(user)) return false
+  // A writer suspended from the admin console has no shop
+  if (!user?.id || !hasActiveShopAccess(user) || isSuspended(user)) return false
   return verifyValues('shop-grant', grantValues(user.id, user.subscription), user.shopGrant)
 }
 

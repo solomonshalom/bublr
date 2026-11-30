@@ -12,6 +12,7 @@ import { auth } from '../../lib/firebase'
 import { createPostForUser } from '../../lib/db'
 import { prefersReducedMotion } from '../../lib/animation-config'
 import { SCRUB_FUNCTION } from '../../lib/analytics-scrub'
+import { isOwnerUid, ADMIN_PATH } from '../../lib/admin/access'
 
 import DashboardSidebar from './dashboard-sidebar'
 
@@ -124,15 +125,17 @@ function DashboardPageTransition({ children }) {
         })
       )
 
-      const handleStart = url => {
-        if (url === router.asPath || !containerRef.current) return
+      // Shallow changes (a side panel's ?post=, a cleaned-up query) stay on the
+      // same page: no fade, no jump to the top
+      const handleStart = (url, { shallow } = {}) => {
+        if (shallow || url === router.asPath || !containerRef.current) return
         isNavigating.current = true
         if (prefersReducedMotion()) return
         fadeOut()
       }
 
-      const handleComplete = () => {
-        if (!containerRef.current) return
+      const handleComplete = (url, { shallow } = {}) => {
+        if (shallow || !containerRef.current) return
 
         // Reset scroll only on the main area (sidebar is position:fixed so unaffected)
         try {
@@ -302,6 +305,12 @@ export default function DashboardLayout({ children, pageTitle }) {
         if (isTyping()) return
         event.preventDefault()
         router.push('/dashboard/settings/developer')
+      },
+      // The owner's console (lib/admin/access.js); a no-op for everyone else
+      'g a': event => {
+        if (isTyping() || !isOwnerUid(user.uid)) return
+        event.preventDefault()
+        router.push(ADMIN_PATH)
       },
     })
 

@@ -6,6 +6,7 @@ import { css } from '@emotion/react'
 
 import { useSidebar } from './dashboard-layout'
 import { PODCAST_PATH, PODCAST_SECTIONS, PODCAST_SECTION_EVENT, sectionScrollOffset } from './podcast-sections'
+import { isOwnerUid, ADMIN_PATH } from '../../lib/admin/access'
 
 /* Rows run edge to edge; their icons and text sit on the sidebar's one gutter (--sb-gutter) */
 const navWrapStyle = css`
@@ -325,6 +326,39 @@ const LayoutIcon = () => (
   </svg>
 )
 
+const AdminIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+    <path d="m9 12 2 2 4-4" />
+  </svg>
+)
+
+const OverviewIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3 3v18h18" />
+    <path d="M7 15v2" />
+    <path d="M11 11v6" />
+    <path d="M15 7v10" />
+    <path d="M19 12v5" />
+  </svg>
+)
+
+const WritersIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+  </svg>
+)
+
+const ActivityIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 8v4l3 3" />
+    <circle cx="12" cy="12" r="9" />
+  </svg>
+)
+
 const ChevronRightIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <polyline points="9 18 15 12 9 6" />
@@ -371,6 +405,16 @@ const settingsGroups = [
       { href: '/dashboard/settings/developer', label: 'Developer', icon: <DeveloperIcon /> },
     ],
   },
+]
+
+// The owner's console (lib/admin/access.js). Only the owner sees these links;
+// the console's API checks again on the server.
+const adminLink = { href: ADMIN_PATH, label: 'Admin', icon: <AdminIcon /> }
+const adminLinks = [
+  { href: ADMIN_PATH, label: 'Overview', icon: <OverviewIcon /> },
+  { href: `${ADMIN_PATH}/posts`, label: 'Posts', icon: <PostsIcon /> },
+  { href: `${ADMIN_PATH}/writers`, label: 'Writers', icon: <WritersIcon /> },
+  { href: `${ADMIN_PATH}/activity`, label: 'Activity', icon: <ActivityIcon /> },
 ]
 
 /** Which of the podcast page's sections is at the top of the window (scroll-spy for the sub-links). */
@@ -482,9 +526,41 @@ function PodcastGroup() {
   )
 }
 
-export default function SidebarNav() {
+export default function SidebarNav({ uid }) {
   const router = useRouter()
   const inSettings = router.pathname.startsWith('/dashboard/settings')
+  // Decided after the first render: the server doesn't know who's signed in,
+  // and a different first render would leave the links' state stale
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  const owner = mounted && isOwnerUid(uid)
+
+  if (owner && router.pathname.startsWith(ADMIN_PATH)) {
+    return (
+      <nav css={css`display: flex; flex-direction: column;`} aria-label="Admin">
+        <Link href="/dashboard">
+          <a css={backLinkStyle}>
+            <ChevronLeftIcon />
+            Back to Dashboard
+          </a>
+        </Link>
+        <p css={[groupLabelStyle, firstGroupLabelStyle]}>Admin</p>
+        <div css={navWrapStyle}>
+          {adminLinks.map(link => {
+            const isActive = router.pathname === link.href
+            return (
+              <Link key={link.href} href={link.href}>
+                <a css={[linkStyle, isActive && activeLinkStyle]} aria-current={isActive ? 'page' : undefined}>
+                  {link.icon}
+                  {link.label}
+                </a>
+              </Link>
+            )
+          })}
+        </div>
+      </nav>
+    )
+  }
 
   if (inSettings) {
     return (
@@ -537,6 +613,7 @@ export default function SidebarNav() {
       {mainLink(postsLink)}
       <PodcastGroup />
       {mainLinks.map(mainLink)}
+      {owner && mainLink(adminLink)}
     </nav>
   )
 }

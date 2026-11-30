@@ -36,6 +36,11 @@ const PRIVATE_USER_FIELDS = [
   'shop',
   // The podcast owner's email (for Apple/Spotify verification)
   'podcastEmail',
+  // Set by the admin console (lib/admin/actions.js)
+  'suspended',
+  'suspendedAt',
+  'suspensionReason',
+  'suspensionSig',
 ]
 
 // Post fields readers don't need (who liked it, moderation bookkeeping, the
@@ -51,6 +56,13 @@ const PRIVATE_POST_FIELDS = [
   'newsletterSentAt',
   // Per-episode download counts
   'podcastStats',
+  // Admin console takedowns (lib/admin/actions.js)
+  'takenDownAt',
+  'takedownReason',
+  'takenDownWasLive',
+  'takedownSig',
+  'heldBySuspension',
+  'holdSig',
 ]
 
 const count = value => (Array.isArray(value) ? value.length : 0)

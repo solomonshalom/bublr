@@ -2,6 +2,7 @@ import Profile from '../../[username]'
 import SiteNotice from '../../../components/custom-domain/site-notice'
 import { getUserByID } from '../../../lib/db'
 import { buildProfileProps } from '../../../lib/profile-props'
+import { isSuspended } from '../../../lib/admin/marks'
 import { setProfileCacheHeaders } from '../../../lib/profile-posts'
 import { loadSite, notFoundOnSite, rebaseUrls } from '../../../lib/site-pages'
 
@@ -20,6 +21,8 @@ export async function getServerSideProps(ctx) {
 
   try {
     const user = await getUserByID(site.uid)
+    // Suspended from the admin console (lib/admin/actions.js)
+    if (isSuspended(user, site.uid)) return notFoundOnSite(ctx, site)
     // Where the page lives, for its canonical URL and links (public)
     user.site = { domain: site.domain, origin: `https://${site.domain}` }
     const { props } = await buildProfileProps(user, { forceCustomDomain: true })

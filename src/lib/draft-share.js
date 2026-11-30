@@ -4,6 +4,7 @@ import { toPostAuthor } from './public-user'
 import { getProfileTheme, normalizeThemeId } from './profile-themes'
 import { toMillis } from './timestamps'
 import { sanitizeFontFamily } from './fonts'
+import { isTakenDown, isSuspended } from './admin/marks'
 
 /**
  * Private links to unpublished drafts ("Share draft" in the editor).
@@ -49,6 +50,9 @@ export async function getSharedDraft(token) {
   const userDoc = await firestore.collection('users').doc(post.author).get()
   if (!userDoc.exists) return null
   const user = userDoc.data()
+
+  // Taken down, or its writer suspended, from the admin console
+  if (isTakenDown(post, doc.id) || isSuspended(user, post.author)) return null
 
   // Once it's live, the private link just takes readers to the real post
   if (post.published) {
