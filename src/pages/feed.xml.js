@@ -1,6 +1,5 @@
 import { getAllUsersWithPublishedPosts } from '../lib/db'
 import { extractFirstImage, generateMetaDescription, calculateReadingTime, getWordCount, cleanTitle } from '../lib/seo-utils'
-import { firestore } from '../lib/firebase'
 import { toMillis } from '../lib/timestamps'
 
 const SITE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://bublr.life'
@@ -92,33 +91,21 @@ export async function getServerSideProps({ res }) {
     // Get all users with published posts
     const users = await getAllUsersWithPublishedPosts()
 
-    // Collect all posts with author info
-    const allPosts = []
-
-    // Fetch full content for each post
-    for (const user of users) {
-      for (const post of user.posts) {
-        try {
-          const postDoc = await firestore.collection('posts').doc(post.id).get()
-          if (postDoc.exists) {
-            const postData = postDoc.data()
-            allPosts.push({
-              id: post.id,
-              slug: post.slug,
-              title: postData.title,
-              content: postData.content,
-              excerpt: postData.excerpt,
-              lastEdited: toMillis(post.lastEdited) || Date.now(),
-              authorUsername: user.name,
-              authorDisplayName: user.displayName,
-              authorPhoto: user.photo
-            })
-          }
-        } catch (err) {
-          console.error(`Error fetching post ${post.id}:`, err)
-        }
-      }
-    }
+    // All posts with author info. They come with their content (one query in
+    // lib/db.js); reading each post again, one at a time, made this take minutes.
+    const allPosts = users.flatMap(user =>
+      user.posts.map(post => ({
+        id: post.id,
+        slug: post.slug,
+        title: post.title,
+        content: post.content,
+        excerpt: post.excerpt,
+        lastEdited: toMillis(post.lastEdited) || Date.now(),
+        authorUsername: user.name,
+        authorDisplayName: user.displayName,
+        authorPhoto: user.photo
+      }))
+    )
 
     // Sort by lastEdited descending (newest first)
     allPosts.sort((a, b) => b.lastEdited - a.lastEdited)

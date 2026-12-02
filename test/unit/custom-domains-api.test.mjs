@@ -639,11 +639,11 @@ test('feeds and sitemaps on a writer’s domain', () => {
   const sitemap = sitePages.siteSitemapXml('https://example.com', {
     ...user,
     posts: [
-      { slug: 'hello', published: true, lastEdited: Date.UTC(2026, 10, 1) },
-      { slug: 'draft', published: false },
+      { id: 'p1', slug: 'hello', published: true, lastEdited: Date.UTC(2026, 10, 1) },
+      { id: 'p2', slug: 'draft', published: false },
     ],
   })
   assert.match(sitemap, /<loc>https:\/\/example\.com\/<\/loc>/)
-  assert.match(sitemap, /<loc>https:\/\/example\.com\/hello<\/loc><lastmod>2026-11-01<\/lastmod>/)
+  assert.match(sitemap, /<loc>https:\/\/example\.com\/hello<\/loc>\n\s*<lastmod>2026-11-01T00:00:00Z<\/lastmod>/)
   assert.doesNotMatch(sitemap, /draft/)
 })

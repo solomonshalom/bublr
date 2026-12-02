@@ -1,7 +1,6 @@
-import { MAIN_ORIGIN, isAppHost, mainSitePath, normalizeHost } from './custom-domains'
+import { APP_ROUTES, MAIN_ORIGIN, isAppHost, mainSitePath, normalizeHost } from './custom-domains'
 import { resolveHost } from './custom-domains-server'
-import { hasVerifiedShopAccess, trustedProducts } from './shop-trust'
-import { toMillis } from './timestamps'
+import { listedPosts, listedProducts, urlsetXml, writerEntries } from './sitemap'
 
 /**
  * Shared by the pages in src/pages/_sites/[site], which serve writers' own
@@ -126,24 +125,16 @@ export function withoutBublrSuffix(title) {
   return String(title || '').replace(/\s*\|\s*Bublr\s*$/, '')
 }
 
-const escapeXml = value =>
-  String(value || '').replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c])
-
-const isoDate = ms => new Date(ms).toISOString().slice(0, 10)
-
-/** sitemap.xml for a writer's domain: their home, published posts and shop. `user.posts` are loaded posts. */
-export function siteSitemapXml(origin, user) {
-  const posts = (user.posts || [])
-    .filter(p => p && typeof p === 'object' && p.published && p.slug)
-    .map(p => ({ slug: p.slug, at: toMillis(p.lastEdited) || Date.now() }))
-    .sort((a, b) => b.at - a.at)
-  const newest = posts[0]?.at || Date.now()
-  const products = hasVerifiedShopAccess(user) ? trustedProducts(user).filter(p => p && p.active !== false && p.id) : []
-
-  const urls = [
-    `  <url><loc>${escapeXml(origin)}/</loc><lastmod>${isoDate(newest)}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
-    ...posts.map(p => `  <url><loc>${escapeXml(`${origin}/${p.slug}`)}</loc><lastmod>${isoDate(p.at)}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`),
-    ...products.map(p => `  <url><loc>${escapeXml(`${origin}/shop/${p.id}`)}</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>`),
-  ]
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`
+/**
+ * sitemap.xml for a writer's domain: their home, published posts and shop.
+ * `user.posts` are loaded posts (drafts included, as getUserByID gives them),
+ * so a slug goes to the same post the post page would find.
+ */
+export function siteSitemapXml(origin, user, { now = Date.now() } = {}) {
+  const loaded = (Array.isArray(user?.posts) ? user.posts : []).filter(p => p && typeof p === 'object')
+  const username = user?.name
+  // Slugs that redirect on the domain: their bublr.life address (the home page) and Bublr's own pages
+  const skipSlug = slug => slug === username || slug === `@${username}` || APP_ROUTES.includes(slug)
+  const posts = listedPosts(loaded.map(p => p.id), loaded, { skipSlug })
+  return urlsetXml(writerEntries({ home: `${origin}/`, base: origin }, user, posts, listedProducts(user), now))
 }

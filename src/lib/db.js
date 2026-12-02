@@ -1,46 +1,79 @@
 import { avatarUrl } from './avatar'
 import firebase, { firestore } from './firebase'
 
-// Function to get all users with published posts for sitemap generation
-export async function getAllUsersWithPublishedPosts() {
-  const usersSnapshot = await firestore.collection('users').get()
-  const users = []
-  
-  for (const userDoc of usersSnapshot.docs) {
-    const userData = userDoc.data()
-    if (userData.posts && userData.posts.length > 0) {
-      // Get all posts for this user
-      const postDocs = await Promise.all(
-        userData.posts.map(postId => firestore.collection('posts').doc(postId).get())
-      )
-      
-      // Filter to only published posts and extract necessary data
-      const publishedPosts = postDocs
-        .filter(postDoc => postDoc.exists && postDoc.data().published)
-        .map(postDoc => {
-          const postData = postDoc.data()
-          return {
-            id: postDoc.id,
-            slug: postData.slug,
-            lastEdited: postData.lastEdited,
-            title: postData.title // Include title for better SEO
-          }
-        })
-      
-      // Only include users who have at least one published post
-      if (publishedPosts.length > 0) {
-        users.push({
-          id: userDoc.id,
-          name: userData.name,
-          photo: userData.photo, // Include photo for image sitemap
-          displayName: userData.displayName, // Include displayName for better titles
-          posts: publishedPosts
-        })
-      }
+// Run `fn` over `items`, at most `limit` at a time, keeping the order
+async function mapLimit(items, limit, fn) {
+  const results = new Array(items.length)
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++
+      results[index] = await fn(items[index], index)
     }
   }
-  
-  return users
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return results
+}
+
+// Post documents can be written by anyone, so `author` is only looked up when
+// it can be a document id (a "/" would make doc() throw and fail the whole read)
+function lookupId(value) {
+  return typeof value === 'string' && /^[^/]{1,256}$/.test(value) && value !== '.' && value !== '..' && !/^__.*__$/.test(value)
+    ? value
+    : null
+}
+
+/**
+ * Every published post with its writer, for the sitemap and the site-wide
+ * feeds: one query for the posts, then each writer's document once, a few at
+ * a time. This used to read every user document and then every writer's
+ * posts one writer after another, which took over a minute.
+ *
+ * A post counts only when it's in its writer's `posts` list, since that is how
+ * the post page finds it. Returns [{ user, posts }] with full documents (`id`
+ * included), posts in the writer's order.
+ */
+export async function getWritersWithPublishedPosts() {
+  const snapshot = await firestore.collection('posts').where('published', '==', true).get()
+  const byAuthor = new Map()
+  for (const doc of snapshot.docs) {
+    const post = { ...doc.data(), id: doc.id }
+    const author = lookupId(post.author)
+    if (!author) continue
+    if (!byAuthor.has(author)) byAuthor.set(author, new Map())
+    byAuthor.get(author).set(post.id, post)
+  }
+
+  const userDocs = await mapLimit([...byAuthor.keys()], 16, id => firestore.collection('users').doc(id).get())
+  const writers = []
+  for (const userDoc of userDocs) {
+    if (!userDoc.exists) continue
+    const user = { ...userDoc.data(), id: userDoc.id }
+    const published = byAuthor.get(userDoc.id)
+    const listed = Array.isArray(user.posts) ? user.posts : []
+    const posts = [...new Set(listed)].map(id => published.get(id)).filter(Boolean)
+    if (posts.length > 0) writers.push({ user, posts })
+  }
+  return writers
+}
+
+// Writers with at least one published post, in the shape the site-wide feeds read
+export async function getAllUsersWithPublishedPosts() {
+  const writers = await getWritersWithPublishedPosts()
+  return writers.map(({ user, posts }) => ({
+    id: user.id,
+    name: user.name,
+    photo: user.photo,
+    displayName: user.displayName,
+    posts: posts.map(post => ({
+      id: post.id,
+      slug: post.slug,
+      lastEdited: post.lastEdited,
+      title: post.title,
+      content: post.content,
+      excerpt: post.excerpt,
+    })),
+  }))
 }
 
 export const createPostWithSearch = async (postData) => {
