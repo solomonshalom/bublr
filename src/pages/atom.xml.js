@@ -51,7 +51,7 @@ function generateAtomFeed(posts) {
 ${posts.map(post => {
   const postUrl = `${SITE_URL}/${post.authorUsername}/${post.slug}`
   const updatedStr = new Date(post.lastEdited).toISOString()
-  const summary = post.excerpt || generateMetaDescription(post.content, 300)
+  const summary = generateMetaDescription(post.excerpt, post.content, 300)
   const plainSummary = stripHtml(summary)
   const title = cleanTitle(post.title) || 'Untitled'
   const image = extractFirstImage(post.content) || post.authorPhoto

@@ -61,7 +61,7 @@ function generateRssFeed(posts) {
 ${posts.map(post => {
   const postUrl = `${SITE_URL}/${post.authorUsername}/${post.slug}`
   const pubDateStr = new Date(post.lastEdited).toUTCString()
-  const description = post.excerpt || generateMetaDescription(post.content, 300)
+  const description = generateMetaDescription(post.excerpt, post.content, 300)
   const plainDescription = stripHtml(description)
   const readingTime = calculateReadingTime(post.content)
   const wordCount = getWordCount(post.content)

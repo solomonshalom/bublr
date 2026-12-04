@@ -17,6 +17,16 @@ import { htmlToText } from 'html-to-text'
  */
 
 const SITE_URL = 'https://bublr.life'
+
+// Summaries are plain sentences: no "[https://…]" after a link's words, and
+// nothing at all for an image.
+const SUMMARY_TEXT_OPTIONS = {
+  wordwrap: false,
+  selectors: [
+    { selector: 'a', options: { ignoreHref: true } },
+    { selector: 'img', format: 'skip' },
+  ],
+}
 const SITE_NAME = 'Bublr'
 const SITE_DESCRIPTION = 'An open-source, ultra-minimal community for writers to share their thoughts, stories, and ideas without ads or paywalls.'
 
@@ -94,7 +104,7 @@ export function getWordCount(htmlContent) {
 export function generateMetaDescription(excerpt, content, maxLength = 155) {
   // Prefer excerpt if available and meaningful
   if (excerpt && excerpt.trim().length > 30) {
-    const cleanExcerpt = htmlToText(excerpt, { wordwrap: false }).trim()
+    const cleanExcerpt = htmlToText(excerpt, SUMMARY_TEXT_OPTIONS).replace(/\s+/g, ' ').trim()
     if (cleanExcerpt.length <= maxLength) {
       return cleanExcerpt
     }
@@ -103,8 +113,13 @@ export function generateMetaDescription(excerpt, content, maxLength = 155) {
 
   // Fall back to content
   if (content) {
-    const cleanContent = htmlToText(content, { wordwrap: false }).trim()
-    return truncateAtSentence(cleanContent, maxLength)
+    const cleanContent = htmlToText(content, SUMMARY_TEXT_OPTIONS).replace(/\s+/g, ' ').trim()
+    if (cleanContent) return truncateAtSentence(cleanContent, maxLength)
+  }
+
+  // A short excerpt still beats nothing
+  if (excerpt && excerpt.trim()) {
+    return truncateAtSentence(htmlToText(excerpt, SUMMARY_TEXT_OPTIONS).replace(/\s+/g, ' ').trim(), maxLength)
   }
 
   return ''

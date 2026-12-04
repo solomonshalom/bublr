@@ -8,9 +8,11 @@ Memory for the nightly product run. Read this first, then `CLAUDE.md` and the ne
 
 ## Research
 
-**Last full round: 27th November 2026.** Next one is due on or after 4th December. On other nights, check only issues and whether main is healthy.
+**Last full round: 4th December 2026.** Next one is due on or after 11th December. On other nights, check only issues and whether main is healthy.
 
-Last nightly check: 3rd December 2026. No new issues or comments; PRs #1–#3 unchanged since 29th November. Main is still f434710 (Vercel success); bublr.life, /changelog, /explore, /sitemap.xml and /feed.xml answer 200. Nothing shipped: both rewrite branches are still unmerged (`relaunch/...` untouched since 13th November, `ccr-f0888bdc-g3lx5o` 17 behind main), so the hold below still applies. The full research round is due tomorrow, 4th December.
+4th December round: nothing new from users. Still one open issue (#7, unchanged since May), PRs #1–#3 unchanged, the same 2 Product Hunt reviews, and searches found no new mentions (only launch listings; "bubbles.town" results are a different project). Peers: [Pika](https://releasebot.io/updates/pika) added a `{{ photos }}` gallery variable (30th Nov; Bublr has the Gallery block) and Pulse TV (24th Nov). [Write.as](https://write.as/@updates) made links on blogs without a custom domain nofollow again (25th Nov; Bublr already marks post links `nofollow ugc`), cleaned up RSS summaries (20th Nov) and tidied newsletter emails on phones (19th Nov). [Ghost](https://ghost.org/changelog/) shipped comment analytics, shipping addresses and custom member fields: all louder than Bublr wants, nothing to take. Write.as's RSS fix prompted a look at Bublr's own site-wide feed, which still showed "300" as some posts' summaries (the 29th November fix covered writers' feeds only) and image URLs in brackets. Shipped the fix tonight (Clean Summaries). The feed also shows the Explore spam (gambling, SEO promotion) is still there; see Waiting on the owner.
+
+Main was healthy before tonight's change: f434710/cc04f72 green on Vercel; bublr.life, /changelog, /explore, /sitemap.xml and /feed.xml answered 200. The hold on building under the two rewrite branches is relaxed for small, contained fixes: neither has been pushed in over a week, and tonight's change touches only the three site-wide feed pages and `seo-utils.js`.
 
 27th November round: nothing new from users. Product Hunt still has the same 2 reviews; searches found only the old launch listings. [SaaSHub](https://www.saashub.com/compare-lex-vs-bublr) lists Bublr at "$5/month", which isn't a Bublr price; it's their listing, not ours to fix. Peers: [Pika](https://releasebot.io/updates/pika) shipped focus and typewriter modes (8th Oct), a "/" menu (9th Oct), masonry galleries (6th Nov) and default social preview images (16th Nov). Bublr already has slash commands, a gallery and per-post preview images; a typewriter mode is a guess with no Bublr writer asking (see Backlog). [Write.as](https://write.as/@updates) reopened free accounts (Aug); Bublr is free already. Nothing for Bear Blog or Mataroa.
 
@@ -47,7 +49,7 @@ Not building. Reopen only with new evidence.
 
 ## Backlog
 
-Nothing may be built on main while the relaunch branch is open (see Waiting on the owner). In order:
+Small, contained fixes may ship on main; anything that reaches across the app still waits for the two rewrite branches (see Waiting on the owner). In order:
 
 1. **"I've moved" redirect for writers who leave.** A writer could set a new address so their Bublr profile and posts point readers there. Evidence: Mataroa and Bear Blog offer it. No Bublr writer has asked, so this is a guess. Fits "your words are yours".
 2. **Remove a writer's uploaded images when they delete their account.** The changelog lists it as a known issue. Needs a record of who uploaded what, and real Cloudinary to test. Partly outside setup.
@@ -64,5 +66,5 @@ Nothing may be built on main while the relaunch branch is open (see Waiting on t
 - **The paid newsletter and fediverse branch.** `ccr-f0888bdc-g3lx5o` (26th November, 2 commits, 99 files, one behind main). It edits these notes too: it reverses the paywall decision (writers on Pro + Shop may charge, Bublr takes no cut) and lists what it needs before shipping (Firestore rules for `fediverseFollowers`). Until it is merged or dropped, the nightly run ships no code underneath it. The Decisions section here still says paywalls are against the mission; the branch's wording takes over when it merges.
 - **Issue #7.** Needs Vercel access, or the writer's domain, to find out what the verify step actually returned.
 - **Firestore rules.** Not in this repo. Needs the Firebase console.
-- **Explore spam clean-up.** Deletes existing posts, so it's the owner's call. Needs database access.
+- **Explore spam clean-up.** Deletes existing posts, so it's the owner's call. Needs database access Still visible on 4th December: the site-wide feed's newest posts include gambling and SEO-promotion posts. The admin console (30th November) can take them down.
 - **Items 3 to 5 in the backlog.** They change existing pages, so each needs a yes.

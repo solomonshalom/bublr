@@ -347,3 +347,10 @@ Custom domains, done properly. Your home and your posts live at your domain with
 - One domain (plus its www twin) per home.
 - Bublr's hosting doesn't serve IPv6, so an AAAA record on your domain has to go.
 - Domains connected before today keep working, but need the new TXT record by 1 January 2027. Settings shows it.
+
+# Clean Summaries - Update (4th December'26)
+Feed readers show a short summary under each post's title. Those summaries now always come from your own words.
+
+## Fixed
+- **"300" as a summary.** In Bublr's site-wide feeds (/feed.xml, /atom.xml and /feed.json), a post without an excerpt and with only a line or two of text could show "300" instead of its words. Your own feed was fixed on 29th November; these now match it.
+- **Web addresses in summaries.** A post that opens with a picture or a link no longer shows the image's address or the link's URL in brackets, in feeds or in the preview search engines and link previews show. The link's words stay.
