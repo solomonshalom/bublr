@@ -8,7 +8,9 @@ Memory for the nightly product run. Read this first, then `CLAUDE.md` and the ne
 
 ## Research
 
-**Last full round: 4th December 2026.** Next one is due on or after 11th December. On other nights, check only issues and whether main is healthy.
+**Last full round: 11th December 2026.** Next one is due on or after 18th December. On other nights, check only issues and whether main is healthy.
+
+11th December round: nothing new from users. Issue #7 and PRs #1–#3 unchanged, the same 2 Product Hunt reviews, and searches found only launch listings and generated directory pages. Peers: [Pika](https://releasebot.io/updates/pika) and [Write.as](https://write.as/@updates) have nothing since the 4th. [Ghost](https://ghost.org/changelog/) shipped lead magnets, editor presence and member segments (8th–10th Dec): newsletter-marketing tools, louder than Bublr wants. [Bear Blog's changelog](https://docs.bearblog.dev/changelog/) lists "301 redirects to custom domains" under an undated December heading (see Backlog 2). Main healthy: f1d4cc2 green on Vercel, `npm test` passes (Node 22), the usual ten pages answer 200. The Explore spam is still the bulk of the site-wide feed's newest posts (SEO articles on banking, proxies, crypto). No code shipped: nothing broken and nobody asked.
 
 4th December round: nothing new from users. Still one open issue (#7, unchanged since May), PRs #1–#3 unchanged, the same 2 Product Hunt reviews, and searches found no new mentions (only launch listings; "bubbles.town" results are a different project). Peers: [Pika](https://releasebot.io/updates/pika) added a `{{ photos }}` gallery variable (30th Nov; Bublr has the Gallery block) and Pulse TV (24th Nov). [Write.as](https://write.as/@updates) made links on blogs without a custom domain nofollow again (25th Nov; Bublr already marks post links `nofollow ugc`), cleaned up RSS summaries (20th Nov) and tidied newsletter emails on phones (19th Nov). [Ghost](https://ghost.org/changelog/) shipped comment analytics, shipping addresses and custom member fields: all louder than Bublr wants, nothing to take. Write.as's RSS fix prompted a look at Bublr's own site-wide feed, which still showed "300" as some posts' summaries (the 29th November fix covered writers' feeds only) and image URLs in brackets. Shipped the fix tonight (Clean Summaries). The feed also shows the Explore spam (gambling, SEO promotion) is still there; see Waiting on the owner.
 
@@ -54,11 +56,12 @@ Not building. Reopen only with new evidence.
 Small, contained fixes may ship on main; anything that reaches across the app still waits for the two rewrite branches (see Waiting on the owner). In order:
 
 1. **"I've moved" redirect for writers who leave.** A writer could set a new address so their Bublr profile and posts point readers there. Evidence: Mataroa and Bear Blog offer it. No Bublr writer has asked, so this is a guess. Fits "your words are yours".
-2. **Remove a writer's uploaded images when they delete their account.** The changelog lists it as a known issue. Needs a record of who uploaded what, and real Cloudinary to test. Partly outside setup.
-3. **Proposal, the look: skip the "Dashboard / Log out" choice** on the home page for signed-in writers and go to the dashboard. Evidence: one Product Hunt comment.
-4. **Proposal, the look: make the top navigation buttons easier to see.** Evidence: one Product Hunt comment.
-5. **Proposal, the look: one line on the landing page** saying nothing is public until you publish. Evidence: one Product Hunt comment.
-6. **Typewriter mode in the editor** (keep the line you're typing in the middle of the screen). Evidence: Pika added it on 8th October 2026. No Bublr writer has asked, so this is a guess. It would be off by default and add nothing to the page.
+2. **Send bublr.life/you and its posts to the writer's own domain with a 301** once the domain is live. Evidence: Bear Blog added it (December). Bublr already names the domain as the canonical address, so search engines are covered; this would only move human visitors. Touches custom-domain routing and paused-domain fallbacks, so it's not small. A guess: nobody has asked.
+3. **Remove a writer's uploaded images when they delete their account.** The changelog lists it as a known issue. Needs a record of who uploaded what, and real Cloudinary to test. Partly outside setup.
+4. **Proposal, the look: skip the "Dashboard / Log out" choice** on the home page for signed-in writers and go to the dashboard. Evidence: one Product Hunt comment.
+5. **Proposal, the look: make the top navigation buttons easier to see.** Evidence: one Product Hunt comment.
+6. **Proposal, the look: one line on the landing page** saying nothing is public until you publish. Evidence: one Product Hunt comment.
+7. **Typewriter mode in the editor** (keep the line you're typing in the middle of the screen). Evidence: Pika added it on 8th October 2026. No Bublr writer has asked, so this is a guess. It would be off by default and add nothing to the page.
 
 ## Waiting on the owner
 
@@ -69,4 +72,4 @@ Small, contained fixes may ship on main; anything that reaches across the app st
 - **Issue #7.** Needs Vercel access, or the writer's domain, to find out what the verify step actually returned.
 - **Firestore rules.** Not in this repo. Needs the Firebase console.
 - **Explore spam clean-up.** Deletes existing posts, so it's the owner's call. Needs database access Still visible on 4th December: the site-wide feed's newest posts include gambling and SEO-promotion posts. The admin console (30th November) can take them down.
-- **Items 3 to 5 in the backlog.** They change existing pages, so each needs a yes.
+- **Items 4 to 6 in the backlog.** They change existing pages, so each needs a yes.
