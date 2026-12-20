@@ -18,6 +18,8 @@ Memory for the nightly product run. Read this first, then `CLAUDE.md` and the ne
 
 Daily checks 12th–17th December: no new issues, main green each night, no code shipped.
 
+20th December check: no new issues, no new branches ahead of main. **Still down**: every page answers 402 `DEPLOYMENT_DISABLED`, and Vercel now marks b5210dc's deploy as failed with "Account is blocked", so nothing pushed to main can deploy either. Owner notified again (second time). No code shipped.
+
 19th December check: no new issues or branches. **The site is down**: every page on www.bublr.life (and the API) answers 402 "Payment required" with Vercel's `DEPLOYMENT_DISABLED`, while 4f89116 itself deployed fine on 18th December. An account or billing problem on Vercel, not code. Owner notified. No code shipped.
 
 What users said:
@@ -63,7 +65,7 @@ Small, contained fixes may ship on main; anything that reaches across the app st
 
 ## Waiting on the owner
 
-- **Production is disabled on Vercel (since at least 19th December, 18:31 UTC).** Every page answers 402 `DEPLOYMENT_DISABLED` ("Payment required"). Needs the Vercel team's billing or usage limits fixed. Notified on 19th December; next runs should check it first and notify again only if it's still down after a few days.
+- **Production is disabled on Vercel (since at least 19th December, 18:31 UTC).** Every page answers 402 `DEPLOYMENT_DISABLED` ("Payment required"). Needs the Vercel team's billing or usage limits fixed. Notified on 19th December. On 20th December Vercel's status on new commits read "Account is blocked" (deploys fail, not just serving), so the owner was notified again. Next runs: check it first; notify again only if still down on 24th December or later, or if the status changes.
 - **The relaunch branch.** `relaunch/next-16-yearly-plan-launch-assets` was pushed on 13th November. It moves the app to Next 16, React 19, Firebase 13 and Tiptap 3, adds the yearly plan, and changes 139 files, including two new entries at the bottom of `changelog.md`. Anything built on main now would be built underneath it, so the nightly run ships no code and doesn't touch the changelog until it is merged, or until you say otherwise in "From the owner". The owner was notified once, on 13th November. Don't notify again for this.
   - New on 26th November: the owner now ships on main themselves (Tiny Home and /compare, 25th November), so the branch is further behind: it also lacks the profile blocks, the shop and the comparison pages. Question for the owner, in "From the owner": is the relaunch branch still planned, or may the nightly run build on main again?
   - Before merging: it needs Node 24.12 or newer, so check the Node version in the Vercel project settings. Main's billing moved from Polar to Creem on 19th November (`src/lib/creem.js`, `src/lib/creem-webhook.js`); the branch still has the Polar code, so it needs the same move before it merges. Its yearly plan will then read `CREEM_CUSTOM_DOMAIN_YEARLY_PRODUCT_ID`, which is already set in Vercel.
