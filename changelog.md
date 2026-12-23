@@ -354,3 +354,10 @@ Feed readers show a short summary under each post's title. Those summaries now a
 ## Fixed
 - **"300" as a summary.** In Bublr's site-wide feeds (/feed.xml, /atom.xml and /feed.json), a post without an excerpt and with only a line or two of text could show "300" instead of its words. Your own feed was fixed on 29th November; these now match it.
 - **Web addresses in summaries.** A post that opens with a picture or a link no longer shows the image's address or the link's URL in brackets, in feeds or in the preview search engines and link previews show. The link's words stay.
+
+# One More Record - Update (24th December'26)
+If you connected your own domain before 29th November, it needs one extra DNS record by 1 January 2027 to keep opening your home. Until now only the domain settings said so.
+
+## Added
+- **A reminder on your Posts page** if your domain still needs the record. It takes you to *Customize → Advanced*, which shows the TXT record to add at your DNS provider. Once Bublr sees the record, the reminder goes away.
+- **A note if your domain has already stopped**, with what to do to bring it back.

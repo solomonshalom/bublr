@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 
 import { installTestCerts, authHeader, call } from './helpers.mjs'
 import { resetStore, seed, read } from './mocks/firebase.mjs'
+import { domainNudge, mayNeedProof } from '../../src/lib/domain-nudge.js'
 
 process.env.INTEGRATIONS_SECRET = 'test-integrations-secret-that-is-long-enough-123'
 process.env.VERCEL_TOKEN = 'vt'
@@ -486,6 +487,34 @@ test('a hand-written legacy claim can neither remove a writer’s domain nor rew
   // An existing domain is never rewired by a re-check
   assert.equal((await server.ensureProjectDomain('example.com', { redirect: 'grace.com' })).unchanged, true)
   assert.equal(vercel.get('example.com').redirect, null)
+})
+
+test('the Posts page reminds a writer whose older domain still needs its TXT record', async () => {
+  const claim = { domain: 'frank.net', status: 'verified', verifiedAt: '2026-06-01T00:00:00.000Z' }
+  vercel.set('frank.net', { name: 'frank.net', redirect: null, verified: true, createdAt: Date.parse('2026-06-01') })
+  seedWriter('frank', { customDomain: claim })
+  pointAtVercel('frank.net')
+  const before = new Date(Date.parse(server.LEGACY_ROUTING_ENDS) - 1000)
+  const after = new Date(server.LEGACY_ROUTING_ENDS)
+
+  assert.equal(mayNeedProof(read('users', 'frank').customDomain), true)
+  assert.deepEqual(domainNudge(await server.refreshDomain('frank', { now: before })), {
+    kind: 'proof',
+    domain: 'frank.net',
+    deadline: server.LEGACY_ROUTING_ENDS,
+  })
+  // The deadline passed without it: the domain stopped, and must be connected again
+  const late = await server.refreshDomain('frank', { now: after })
+  assert.deepEqual(domainNudge(late), { kind: 'stopped', domain: 'frank.net' })
+  assert.equal(domainNudge({ ...late, access: false }), null)
+
+  // Once the record is in, the check signs the claim and there's nothing to say
+  prove('frank', 'frank.net')
+  assert.equal(domainNudge(await server.refreshDomain('frank', { now: before })), null)
+  assert.equal(mayNeedProof(read('users', 'frank').customDomain), false)
+  assert.equal(mayNeedProof({ domain: 'x.com', status: 'pending' }), false)
+  assert.equal(mayNeedProof(undefined), false)
+  assert.equal(domainNudge(null), null)
 })
 
 test('claims from before this deploy keep routing until their TXT record is in, if Vercel had them first', async () => {
