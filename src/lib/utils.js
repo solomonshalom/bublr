@@ -1,4 +1,5 @@
 import { authedFetch } from './authed-fetch'
+import { browserImage } from './image-url'
 
 // Add this to your lib/utils.js or create a new file
 export const generateSearchQueries = (post) => {
@@ -88,7 +89,7 @@ export async function uploadToCloudinary(file) {
     const data = await response.json();
 
     if (data.secure_url) {
-      return data.secure_url;
+      return browserImage(data.secure_url);
     } else {
       console.error('Error uploading to Cloudinary:', data.error || data);
       return null;

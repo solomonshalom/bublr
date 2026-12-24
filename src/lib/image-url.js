@@ -18,3 +18,15 @@ export function sizedImage(url, width) {
   const w = Math.min(4000, Math.max(16, Math.round(width)))
   return `https://res.cloudinary.com/${cloud}/image/upload/f_auto,q_auto,c_limit,w_${w}/${rest}`
 }
+
+/**
+ * iPhone photos (HEIC/HEIF) and scans (TIFF) show only in Safari, and
+ * Cloudinary serves an upload in the format it came in. Asking for the same
+ * image as .jpg makes Cloudinary convert it, so every browser can show it.
+ * Addresses that aren't an image upload on Cloudinary, or are in a format
+ * browsers already show, come back unchanged.
+ */
+export function browserImage(url) {
+  if (typeof url !== 'string' || !CLOUDINARY.test(url)) return url
+  return url.replace(/\.(?:heic|heif|tiff?)$/i, '.jpg')
+}

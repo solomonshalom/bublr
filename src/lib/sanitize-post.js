@@ -1,4 +1,5 @@
 import sanitizeHtml from 'sanitize-html'
+import { browserImage } from './image-url'
 
 /**
  * One sanitizer for post HTML wherever it is shown to readers (the public
@@ -58,6 +59,12 @@ function baseOptions() {
         if (attribs.checked !== undefined) out.checked = 'checked'
         return { tagName, attribs: out }
       },
+      // Photos uploaded as HEIC or TIFF before uploads were fixed still have
+      // an address only Safari can show
+      img: (tagName, attribs) => ({
+        tagName,
+        attribs: attribs.src ? { ...attribs, src: browserImage(attribs.src) } : attribs,
+      }),
       // Links in posts are user-generated: mark them nofollow/ugc (the
       // standard signal to search engines, which removes the backlink payoff
       // that draws SEO spam), and links opening a new tab never get a handle

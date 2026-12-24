@@ -111,6 +111,8 @@ PageComponent.getLayout = function PageLayout(page) {
 
 **Rendering post HTML**: Always use `sanitizePostHtml` (`src/lib/sanitize-post.js`). It keeps what the editor produces (callouts, task lists, highlights) and marks links `nofollow ugc`. Inline JSON-LD goes through `safeJsonLd` (`src/lib/escape.js`).
 
+**Uploaded images**: `uploadToCloudinary` (`src/lib/utils.js`) passes addresses through `browserImage` (`src/lib/image-url.js`), which asks Cloudinary for HEIC/HEIF/TIFF uploads as `.jpg`, since only Safari shows those formats. `sanitizePostHtml` does the same for images in older posts. New upload paths must use it too.
+
 **Publishing**: `setPostPublished` in `src/lib/publishing.js` runs moderation and, on the first successful publish only, notifies followers and emails subscribers. Both `/api/posts/publish` (dashboard) and `/api/v1/posts` (API) call it directly.
 
 **Draft sharing**: `POST /api/posts/share` (`{ postId, enabled }`, author only) sets or deletes `shareToken`; `getSharedDraft` in `src/lib/draft-share.js` returns only what the `/draft/[token]` page shows. `toPublicPost` strips the token.

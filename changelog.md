@@ -361,3 +361,10 @@ If you connected your own domain before 29th November, it needs one extra DNS re
 ## Added
 - **A reminder on your Posts page** if your domain still needs the record. It takes you to *Customize → Advanced*, which shows the TXT record to add at your DNS provider. Once Bublr sees the record, the reminder goes away.
 - **A note if your domain has already stopped**, with what to do to bring it back.
+
+# Every Photo Shows - Update (25th December'26)
+Photos straight from an iPhone are often saved as HEIC, a format that Safari can show and most other browsers can't.
+
+## Fixed
+- **iPhone photos (HEIC) now show in every browser.** Add one to a post, your profile picture, your gallery or your shop, and Bublr serves it as a JPEG. TIFF scans work the same way.
+- **Posts you've already published** with one of these photos show it too. There's nothing to upload again.
