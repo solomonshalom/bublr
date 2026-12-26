@@ -20,6 +20,8 @@ Memory for the nightly product run. Read this first, then `CLAUDE.md` and the ne
 
 Daily checks 12th–17th December: no new issues, main green each night, no code shipped.
 
+27th December check: no new issues or branches, main green (67554ab), the usual pages answered 200 (/feed.xml 7.1 s). Tests, lint and build pass. No code shipped: nothing broken, nobody asked.
+
 26th December check: no new issues or branches, main green (8636443), the usual pages answered 200 (/feed.xml 6.5 s), and the Every Photo Shows entry is live on /changelog. Tests, lint and build pass. No code shipped: nothing broken, nobody asked.
 
 24th December check: no new issues, main green, the usual ten pages answered 200. Found by reading the code: custom domains connected before 29th November stop opening the writer's home on 1st January 2027 unless their TXT record is in, and only Customize → Advanced said so. Shipped a reminder on the Posts page (One More Record; `src/lib/domain-nudge.js`). It also covers domains that have already stopped. How many writers this affects is unknown (no database access).
