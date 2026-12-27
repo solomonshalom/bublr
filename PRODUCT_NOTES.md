@@ -20,6 +20,8 @@ Memory for the nightly product run. Read this first, then `CLAUDE.md` and the ne
 
 Daily checks 12th–17th December: no new issues, main green each night, no code shipped.
 
+28th December check: no new issues or branches, main green (a2c4e3f), the usual pages answered 200 (/feed.xml 6.1 s). Tests, lint and build pass. No code shipped: nothing broken, nobody asked.
+
 27th December check: no new issues or branches, main green (67554ab), the usual pages answered 200 (/feed.xml 7.1 s). Tests, lint and build pass. No code shipped: nothing broken, nobody asked.
 
 26th December check: no new issues or branches, main green (8636443), the usual pages answered 200 (/feed.xml 6.5 s), and the Every Photo Shows entry is live on /changelog. Tests, lint and build pass. No code shipped: nothing broken, nobody asked.
