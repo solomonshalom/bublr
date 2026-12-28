@@ -123,6 +123,11 @@ function seedWriter(uid, extra = {}) {
   seed('users', uid, { name: uid, displayName: uid[0].toUpperCase() + uid.slice(1), posts: [], ...pro, ...extra })
 }
 
+// Unsigned claims from the old code only count until LEGACY_ROUTING_ENDS, so
+// tests about them set the time instead of using today's
+const beforeDeadline = Date.parse(server.LEGACY_ROUTING_ENDS) - 1000
+const afterDeadline = Date.parse(server.LEGACY_ROUTING_ENDS)
+
 const POST = (headers, body) => ({ method: 'POST', headers, body })
 
 beforeEach(() => {
@@ -402,7 +407,7 @@ test('forged claims never route a domain, and pressing verify on one never signs
     assert.equal(read('users', 'mallory').customDomain.sig, undefined)
   }
   seedWriter('mallory', { customDomain: { domain: 'example.com', status: 'verified', verifiedAt: '2026-01-01T00:00:00.000Z' } })
-  assert.equal((await server.refreshDomain('mallory')).blocked, 'claimed')
+  assert.equal((await server.refreshDomain('mallory', { now: new Date(beforeDeadline) })).blocked, 'claimed')
   assert.equal(read('users', 'mallory').customDomain.sig, undefined)
 
   // A claim made up after this deploy is ignored, even alone
@@ -494,8 +499,8 @@ test('the Posts page reminds a writer whose older domain still needs its TXT rec
   vercel.set('frank.net', { name: 'frank.net', redirect: null, verified: true, createdAt: Date.parse('2026-06-01') })
   seedWriter('frank', { customDomain: claim })
   pointAtVercel('frank.net')
-  const before = new Date(Date.parse(server.LEGACY_ROUTING_ENDS) - 1000)
-  const after = new Date(server.LEGACY_ROUTING_ENDS)
+  const before = new Date(beforeDeadline)
+  const after = new Date(afterDeadline)
 
   assert.equal(mayNeedProof(read('users', 'frank').customDomain), true)
   assert.deepEqual(domainNudge(await server.refreshDomain('frank', { now: before })), {
@@ -521,20 +526,22 @@ test('claims from before this deploy keep routing until their TXT record is in, 
   vercel.set('carol.net', { name: 'carol.net', redirect: null, verified: true, createdAt: Date.parse('2026-06-01') })
   seedWriter('carol', { customDomain: { domain: 'carol.net', status: 'verified', verifiedAt: '2026-06-01T00:00:00.000Z' } })
   pointAtVercel('carol.net')
-  const legacy = await server.resolveHost('carol.net')
+  const legacy = await server.resolveHost('carol.net', { now: beforeDeadline })
   assert.equal(legacy.state, 'live')
+  assert.equal((await server.resolveHost('carol.net', { now: afterDeadline, useCache: false })).state, 'unknown')
   // Not signed just by being visited
   assert.equal(read('users', 'carol').customDomain.sig, undefined)
 
-  const report = await server.refreshDomain('carol')
+  const report = await server.refreshDomain('carol', { now: new Date(beforeDeadline) })
   assert.equal(report.live, true)
   assert.equal(report.needsProof, true)
   assert.equal(report.proofDeadline, server.LEGACY_ROUTING_ENDS)
   assert.equal(report.records.find(r => r.purpose === 'bublr-ownership').state, 'missing')
 
   prove('carol', 'carol.net')
-  const signed = await server.refreshDomain('carol')
+  const signed = await server.refreshDomain('carol', { now: new Date(beforeDeadline) })
   assert.equal(signed.needsProof, false)
+  assert.equal((await server.resolveHost('carol.net', { now: afterDeadline, useCache: false })).state, 'live')
   assert.ok(server.claimIsSigned('carol', read('users', 'carol').customDomain))
   assert.equal(read('users', 'carol').customDomain.verifiedAt, '2026-06-01T00:00:00.000Z')
 
@@ -542,12 +549,12 @@ test('claims from before this deploy keep routing until their TXT record is in, 
   vercel.set('erin.net', { name: 'erin.net', redirect: null, verified: true, createdAt: Date.parse('2026-06-01') })
   seedWriter('mallory', { customDomain: { domain: 'erin.net', status: 'verified', verifiedAt: '2026-06-01T00:00:00.000Z' } })
   prove('erin', 'erin.net')
-  assert.equal((await server.resolveHost('erin.net')).state, 'unknown')
+  assert.equal((await server.resolveHost('erin.net', { now: beforeDeadline })).state, 'unknown')
 
   // The same kind of claim on a domain Vercel only got after this deploy routes nothing
   vercel.set('dave.net', { name: 'dave.net', redirect: null, verified: true, createdAt: Date.parse('2026-12-05') })
   seedWriter('dave', { customDomain: { domain: 'dave.net', status: 'verified', verifiedAt: '2026-06-01T00:00:00.000Z' } })
-  assert.equal((await server.resolveHost('dave.net')).state, 'unknown')
+  assert.equal((await server.resolveHost('dave.net', { now: beforeDeadline })).state, 'unknown')
 })
 
 test('account deletion releases only the writer’s own, trusted domain', async () => {

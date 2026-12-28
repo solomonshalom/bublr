@@ -20,6 +20,8 @@ Memory for the nightly product run. Read this first, then `CLAUDE.md` and the ne
 
 Daily checks 12th–17th December: no new issues, main green each night, no code shipped.
 
+29th December check: no new issues or branches, main green (5ff7e61), the usual pages answered 200 (/feed.xml 6.2 s). Two custom-domain tests read today's date and would have failed from 1st January, when older unsigned claims stop counting, blocking every later release. Pinned their dates and checked the whole suite with the clock set to 2027 and 2028. The product code was right, and nothing changed for writers, so no changelog entry.
+
 28th December check: no new issues or branches, main green (a2c4e3f), the usual pages answered 200 (/feed.xml 6.1 s). Tests, lint and build pass. No code shipped: nothing broken, nobody asked.
 
 27th December check: no new issues or branches, main green (67554ab), the usual pages answered 200 (/feed.xml 7.1 s). Tests, lint and build pass. No code shipped: nothing broken, nobody asked.
