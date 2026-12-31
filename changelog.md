@@ -368,3 +368,10 @@ Photos straight from an iPhone are often saved as HEIC, a format that Safari can
 ## Fixed
 - **iPhone photos (HEIC) now show in every browser.** Add one to a post, your profile picture, your gallery or your shop, and Bublr serves it as a JPEG. TIFF scans work the same way.
 - **Posts you've already published** with one of these photos show it too. There's nothing to upload again.
+
+# Two Tabs, One Post - Update (1st January'27)
+A post left open in a second tab, or on another device, could undo your newest words.
+
+## Fixed
+- **An open post now keeps up with itself.** If you wrote in one tab and then came back to the same post in another, the second one still showed the old text, and typing there saved it over the new. Now it shows your latest words by itself.
+- **What you're typing stays put.** Words you haven't saved yet are never replaced by a change from somewhere else.

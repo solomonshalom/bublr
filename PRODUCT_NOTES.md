@@ -8,7 +8,9 @@ Memory for the nightly product run. Read this first, then `CLAUDE.md` and the ne
 
 ## Research
 
-**Last full round: 25th December 2026.** Next one is due on or after 1st January. On other nights, check only issues and whether main is healthy.
+**Last full round: 1st January 2027.** Next one is due on or after 8th January. On other nights, check only issues and whether main is healthy.
+
+1st January round: nothing new from users (issue #7, PRs #1–#3 and the 2 Product Hunt reviews unchanged; searches found only launch and directory listings). Peers: [Write.as](https://write.as/@updates) fixed its editor's "updated elsewhere" message (28th December). Checking the same case here turned up a bug: a post open in two tabs or on two devices never showed the other's changes, and typing in the older one saved its old text over the new. Reproduced in a browser with a fake Firebase and fixed (Two Tabs, One Post; `src/lib/editor-sync.js`). Nobody had reported it. [Bear Blog](https://docs.bearblog.dev/changelog/) added an author field (Bublr shows the author already) and granular API keys; [Ghost](https://ghost.org/changelog/) only a year in review since the lead magnets; [Pika](https://releasebot.io/updates/pika) and [Mataroa](https://hey.mataroa.blog/) nothing new. No December news found for Medium or Substack. Main healthy: dd4ef3c green, the usual pages answered 200 (/feed.xml 5.7 s). The site-wide feed is still mostly automated book promotion.
 
 25th December round: nothing new from users (issue #7, PRs #1–#3 and the 2 Product Hunt reviews unchanged; searches found only launch and directory listings). Peers: [Pika's December roundup](https://releasebot.io/updates/pika) (18th Dec) added HEIC uploads in Safari, `==highlight==` (Bublr's editor already has it), two-factor sign-in, a Squarespace import and a "reduce motion" setting. Checking HEIC against our code turned up a bug: iPhone photos kept a `.heic` address, which Chrome can't show. Shipped the fix (Every Photo Shows; `browserImage` in `src/lib/image-url.js`). Nobody had reported it, and how many posts were affected is unknown. Nothing new from [Bear Blog](https://docs.bearblog.dev/changelog/) except a payment provider move, nor from [Ghost](https://ghost.org/changelog/), [Write.as](https://write.as/@updates) or [Mataroa](https://hey.mataroa.blog/) (its last post is from January). No December news found for Medium or Substack. Main healthy: b3037f2 green, the usual pages answered 200 (/feed.xml 6.9 s). The site-wide feed is still mostly book-promotion posts, now about one every 25 seconds.
 
@@ -20,17 +22,9 @@ Memory for the nightly product run. Read this first, then `CLAUDE.md` and the ne
 
 Daily checks 12th–17th December: no new issues, main green each night, no code shipped.
 
-31st December check: no new issues or branches, main green (8bd55ea), the usual pages answered 200 (/feed.xml 6.5 s). Tests, lint and build pass. No code shipped: nothing broken, nobody asked. A full research round is due next run.
-
-30th December check: no new issues or branches, main green (884296f), the usual pages answered 200 (/feed.xml 3.9 s). Tests, lint and build pass. No code shipped: nothing broken, nobody asked.
-
 29th December check: no new issues or branches, main green (5ff7e61), the usual pages answered 200 (/feed.xml 6.2 s). Two custom-domain tests read today's date and would have failed from 1st January, when older unsigned claims stop counting, blocking every later release. Pinned their dates and checked the whole suite with the clock set to 2027 and 2028. The product code was right, and nothing changed for writers, so no changelog entry.
 
-28th December check: no new issues or branches, main green (a2c4e3f), the usual pages answered 200 (/feed.xml 6.1 s). Tests, lint and build pass. No code shipped: nothing broken, nobody asked.
-
-27th December check: no new issues or branches, main green (67554ab), the usual pages answered 200 (/feed.xml 7.1 s). Tests, lint and build pass. No code shipped: nothing broken, nobody asked.
-
-26th December check: no new issues or branches, main green (8636443), the usual pages answered 200 (/feed.xml 6.5 s), and the Every Photo Shows entry is live on /changelog. Tests, lint and build pass. No code shipped: nothing broken, nobody asked.
+Daily checks 26th–28th, 30th and 31st December: no new issues, main green each night, no code shipped.
 
 24th December check: no new issues, main green, the usual ten pages answered 200. Found by reading the code: custom domains connected before 29th November stop opening the writer's home on 1st January 2027 unless their TXT record is in, and only Customize → Advanced said so. Shipped a reminder on the Posts page (One More Record; `src/lib/domain-nudge.js`). It also covers domains that have already stopped. How many writers this affects is unknown (no database access).
 
@@ -71,6 +65,7 @@ Not building. Reopen only with new evidence.
 
 Small, contained fixes may ship on main; anything that reaches across the app still waits for the two rewrite branches (see Waiting on the owner). In order:
 
+0. **Save the last words when you leave the editor.** Autosave waits 1.5 seconds, and leaving the editor (`src/pages/dashboard/[pid].js`) within that time cancels the save. Evidence: found by reading the code on 1st January; not yet reproduced in a browser. Next in line.
 1. **"I've moved" redirect for writers who leave.** A writer could set a new address so their Bublr profile and posts point readers there. Evidence: Mataroa and Bear Blog offer it. No Bublr writer has asked, so this is a guess. Fits "your words are yours".
 2. **Send bublr.life/you and its posts to the writer's own domain with a 301** once the domain is live. Evidence: Bear Blog added it (December). Bublr already names the domain as the canonical address, so search engines are covered; this would only move human visitors. Touches custom-domain routing and paused-domain fallbacks, so it's not small. A guess: nobody has asked.
 3. **Remove a writer's uploaded images when they delete their account.** The changelog lists it as a known issue. Needs a record of who uploaded what, and real Cloudinary to test. Partly outside setup.

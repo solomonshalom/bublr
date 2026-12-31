@@ -115,6 +115,8 @@ PageComponent.getLayout = function PageLayout(page) {
 
 **Publishing**: `setPostPublished` in `src/lib/publishing.js` runs moderation and, on the first successful publish only, notifies followers and emails subscribers. Both `/api/posts/publish` (dashboard) and `/api/v1/posts` (API) call it directly.
 
+**Editor sync**: TipTap reads `content` once, so `/dashboard/[pid]` pushes changes made elsewhere (another tab or device, the API) into the open editors with `fieldsToRefresh` / `refreshEditor` (`src/lib/editor-sync.js`). Text typed there and not saved, or refused by the server, is never replaced. Anything that sets an editor's content without `onUpdate` must also set `typedRef.current[field]`.
+
 **Draft sharing**: `POST /api/posts/share` (`{ postId, enabled }`, author only) sets or deletes `shareToken`; `getSharedDraft` in `src/lib/draft-share.js` returns only what the `/draft/[token]` page shows. `toPublicPost` strips the token.
 
 **Account deletion**: `POST /api/account/delete` (`{ confirm: "delete my account" }`) needs a sign-in from the last 10 minutes (`auth_time`), refuses while a subscription would renew, then runs `deleteAccountData` in `src/lib/delete-account.js`. Anything new that stores a writer's data (a collection, or their uid in someone else's document) must be removed there too. The browser deletes the Firebase sign-in record afterwards.

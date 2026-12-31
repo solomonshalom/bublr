@@ -50,6 +50,7 @@ import EditorFloatingMenu from '../../components/editor/editor-floating-menu'
 import Callout from '../../components/editor/callout-extension'
 
 import firebase, { auth, firestore } from '../../lib/firebase'
+import { fieldsToRefresh, refreshEditor } from '../../lib/editor-sync'
 import { authedFetch } from '../../lib/authed-fetch'
 import { postWithUserIDAndSlugExists, removePostForUser } from '../../lib/db'
 
@@ -604,6 +605,10 @@ function Editor({ post, onBeforeDelete }) {
   const isInitialMount = useRef(true)
   // The server copy clientPost was last reconciled with (for a 3-way merge)
   const syncedPostRef = useRef(null)
+  // For showing changes made in another tab or device (lib/editor-sync.js)
+  const shownPostRef = useRef(null)
+  const typedRef = useRef({})
+  const unconfirmedRef = useRef({})
 
   useEffect(() => {
     const base = syncedPostRef.current
@@ -650,11 +655,16 @@ function Editor({ post, onBeforeDelete }) {
     if (Object.keys(changed).length === 0) return
 
     setSaveStatus('saving')
+    Object.assign(unconfirmedRef.current, changed)
     try {
       await firestore.collection('posts').doc(post.id).update({
         ...changed,
         lastEdited: firebase.firestore.Timestamp.now(),
       })
+      for (const field of Object.keys(changed)) {
+        // A newer save of the same field may still be on its way
+        if (unconfirmedRef.current[field] === changed[field]) delete unconfirmedRef.current[field]
+      }
       setSaveStatus('saved')
     } catch (err) {
       console.error('Save error:', err)
@@ -859,10 +869,12 @@ function Editor({ post, onBeforeDelete }) {
         // Update the editors with imported content
         if (titleEditor && selectedArticle.title) {
           titleEditor.commands.setContent(selectedArticle.title)
+          typedRef.current.title = selectedArticle.title
           setClientPost(prev => ({ ...prev, title: selectedArticle.title }))
         }
         if (contentEditor && data.content) {
           contentEditor.commands.setContent(data.content)
+          typedRef.current.content = data.content
           setClientPost(prev => ({ ...prev, content: data.content }))
         }
         // Go back to settings view and reset import state
@@ -904,10 +916,9 @@ function Editor({ post, onBeforeDelete }) {
       }),
     ],
     onUpdate: ({ editor: newEditor }) => {
-      setClientPost(prevPost => ({
-        ...prevPost,
-        title: newEditor.getHTML().slice(3, -4),
-      }))
+      const title = newEditor.getHTML().slice(3, -4)
+      typedRef.current.title = title
+      setClientPost(prevPost => ({ ...prevPost, title }))
     },
   })
 
@@ -925,10 +936,9 @@ function Editor({ post, onBeforeDelete }) {
       }),
     ],
     onUpdate: ({ editor: newEditor }) => {
-      setClientPost(prevPost => ({
-        ...prevPost,
-        excerpt: newEditor.getHTML().slice(3, -4),
-      }))
+      const excerpt = newEditor.getHTML().slice(3, -4)
+      typedRef.current.excerpt = excerpt
+      setClientPost(prevPost => ({ ...prevPost, excerpt }))
     },
   })
 
@@ -1010,9 +1020,30 @@ function Editor({ post, onBeforeDelete }) {
       },
     },
     onUpdate: ({ editor: newEditor }) => {
-      setClientPost(prevPost => ({ ...prevPost, content: newEditor.getHTML() }))
+      const content = newEditor.getHTML()
+      typedRef.current.content = content
+      setClientPost(prevPost => ({ ...prevPost, content }))
     },
   })
+
+  // The post changed somewhere else: show it here, or the next key pressed
+  // would save this tab's old text over it.
+  useEffect(() => {
+    const editors = { title: titleEditor, content: contentEditor, excerpt: excerptEditor }
+    if (!titleEditor || !contentEditor || !excerptEditor) return
+    const base = shownPostRef.current
+    shownPostRef.current = post
+    const fields = fieldsToRefresh({
+      base,
+      server: post,
+      typed: typedRef.current,
+      unconfirmed: unconfirmedRef.current,
+    })
+    for (const field of fields) {
+      delete typedRef.current[field]
+      refreshEditor(editors[field], post[field])
+    }
+  }, [post, titleEditor, contentEditor, excerptEditor])
 
   async function uploadAndInsertImage(file) {
     if (!file || !contentEditor) return
