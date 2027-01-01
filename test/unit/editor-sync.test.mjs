@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fieldsToRefresh } from '../../src/lib/editor-sync.js'
+import { fieldsToRefresh, hasUnsavedWords, unsavedFields } from '../../src/lib/editor-sync.js'
 
 const post = (content, extra = {}) => ({ id: 'p1', title: 'T', excerpt: '', content, ...extra })
 
@@ -37,4 +37,21 @@ test('editor sync: first load, another post and unrelated changes do nothing', (
   assert.deepEqual(fieldsToRefresh({ base: null, server: post('x') }), [])
   assert.deepEqual(fieldsToRefresh({ base: { ...post('x'), id: 'p0' }, server: post('y') }), [])
   assert.deepEqual(fieldsToRefresh({ base: post('x'), server: post('x', { views: 9, excerpt: undefined }) }), [])
+})
+
+test('editor sync: only what was typed here is saved', () => {
+  assert.deepEqual(unsavedFields(post('a'), post('a')), {})
+  assert.deepEqual(unsavedFields(post('a'), post('ab', { slug: 'x', published: true })), { content: 'ab' })
+  assert.deepEqual(unsavedFields(post('a'), post('a', { excerpt: undefined })), {})
+  // Clearing a field is a change
+  assert.deepEqual(unsavedFields(post('a'), post('a', { title: '' })), { title: '' })
+})
+
+test('editor sync: closing the page only asks while words are not saved', () => {
+  assert.equal(hasUnsavedWords(post('a'), post('a')), false)
+  assert.equal(hasUnsavedWords(post('a'), post('ab')), true)
+  // Sent, shown as saved by Firestore, not yet confirmed by the server
+  assert.equal(hasUnsavedWords(post('ab'), post('ab'), { content: 'ab' }), true)
+  // A refused save the writer has since undone
+  assert.equal(hasUnsavedWords(post('a'), post('a'), { content: 'ab' }), false)
 })

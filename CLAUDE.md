@@ -115,7 +115,7 @@ PageComponent.getLayout = function PageLayout(page) {
 
 **Publishing**: `setPostPublished` in `src/lib/publishing.js` runs moderation and, on the first successful publish only, notifies followers and emails subscribers. Both `/api/posts/publish` (dashboard) and `/api/v1/posts` (API) call it directly.
 
-**Editor sync**: TipTap reads `content` once, so `/dashboard/[pid]` pushes changes made elsewhere (another tab or device, the API) into the open editors with `fieldsToRefresh` / `refreshEditor` (`src/lib/editor-sync.js`). Text typed there and not saved, or refused by the server, is never replaced. Anything that sets an editor's content without `onUpdate` must also set `typedRef.current[field]`.
+**Editor sync**: TipTap reads `content` once, so `/dashboard/[pid]` pushes changes made elsewhere (another tab or device, the API) into the open editors with `fieldsToRefresh` / `refreshEditor` (`src/lib/editor-sync.js`). Text typed there and not saved, or refused by the server, is never replaced. Anything that sets an editor's content without `onUpdate` must also set `typedRef.current[field]`. Leaving during autosave's 1.5 s pause saves at once (unmount, tab hidden), and `beforeunload` asks only while `hasUnsavedWords` is true; deleting the post sets `deletingRef` so none of that runs.
 
 **Draft sharing**: `POST /api/posts/share` (`{ postId, enabled }`, author only) sets or deletes `shareToken`; `getSharedDraft` in `src/lib/draft-share.js` returns only what the `/draft/[token]` page shows. `toPublicPost` strips the token.
 

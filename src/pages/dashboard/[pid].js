@@ -50,7 +50,7 @@ import EditorFloatingMenu from '../../components/editor/editor-floating-menu'
 import Callout from '../../components/editor/callout-extension'
 
 import firebase, { auth, firestore } from '../../lib/firebase'
-import { fieldsToRefresh, refreshEditor } from '../../lib/editor-sync'
+import { fieldsToRefresh, hasUnsavedWords, refreshEditor, unsavedFields } from '../../lib/editor-sync'
 import { authedFetch } from '../../lib/authed-fetch'
 import { postWithUserIDAndSlugExists, removePostForUser } from '../../lib/db'
 
@@ -546,8 +546,23 @@ function SaveStatusPill({ status, hasChanges }) {
 // Fields the writer edits in this screen. While an edit to one of them hasn't
 // reached Firestore yet, a fresh server snapshot must not overwrite it.
 const LOCALLY_EDITED_FIELDS = ['title', 'content', 'excerpt', 'slug']
-// Fields autosave writes (the slug has its own validated save path).
-const AUTOSAVE_FIELDS = ['title', 'content', 'excerpt']
+
+// useState whose setter does nothing once the component is gone: a save started
+// on the way out of the editor finishes after it has closed.
+function useStateWhileOpen(initial) {
+  const [value, setValue] = useState(initial)
+  const openRef = useRef(true)
+  useEffect(() => {
+    openRef.current = true
+    return () => {
+      openRef.current = false
+    }
+  }, [])
+  const setWhileOpen = useCallback(next => {
+    if (openRef.current) setValue(next)
+  }, [])
+  return [value, setWhileOpen]
+}
 
 function Editor({ post, onBeforeDelete }) {
   // Right-side post settings sidebar — chord-style focused writing chrome.
@@ -572,9 +587,9 @@ function Editor({ post, onBeforeDelete }) {
     dotColor: '',
   })
 
-  const [slugErr, setSlugErr] = useState(false)
-  const [slugValidating, setSlugValidating] = useState(false)
-  const [saveStatus, setSaveStatus] = useState('saved') // 'saved', 'saving', 'unsaved'
+  const [slugErr, setSlugErr] = useStateWhileOpen(false)
+  const [slugValidating, setSlugValidating] = useStateWhileOpen(false)
+  const [saveStatus, setSaveStatus] = useStateWhileOpen('saved') // 'saved', 'saving', 'unsaved'
   const [spamPopup, setSpamPopup] = useState({ isOpen: false, reason: '', category: '' })
   // 'publish' | 'unpublish' while the request (and moderation) runs, so the switch answers at once
   const [publishing, setPublishing] = useState(null)
@@ -646,12 +661,7 @@ function Editor({ post, onBeforeDelete }) {
     // Only write the fields that changed. Writing the whole document used to
     // clobber anything updated meanwhile (views, likes, publish state) and
     // could save a slug that hadn't passed validation.
-    const changed = {}
-    for (const field of AUTOSAVE_FIELDS) {
-      if (clientPost[field] !== undefined && clientPost[field] !== post[field]) {
-        changed[field] = clientPost[field]
-      }
-    }
+    const changed = unsavedFields(post, clientPost)
     if (Object.keys(changed).length === 0) return
 
     setSaveStatus('saving')
@@ -670,7 +680,7 @@ function Editor({ post, onBeforeDelete }) {
       console.error('Save error:', err)
       setSaveStatus('unsaved')
     }
-  }, [clientPost, post, hasChanges])
+  }, [clientPost, post, hasChanges, setSaveStatus])
 
   // Validate and save slug with debouncing
   const validateAndSaveSlug = useCallback(async (newSlug) => {
@@ -715,7 +725,7 @@ function Editor({ post, onBeforeDelete }) {
       setSlugValidating(false)
       setSaveStatus('unsaved')
     }
-  }, [post.slug, post.author, post.id])
+  }, [post.slug, post.author, post.id, setSaveStatus, setSlugErr, setSlugValidating])
 
   // Auto-save effect for slug changes
   useEffect(() => {
@@ -774,7 +784,46 @@ function Editor({ post, onBeforeDelete }) {
         clearTimeout(saveTimeoutRef.current)
       }
     }
-  }, [clientPost, post, saveChanges])
+  }, [clientPost, post, saveChanges, setSaveStatus])
+
+  // Autosave waits for a pause in the typing. Leaving during that pause used to
+  // cancel the save and lose the last words, so leaving saves straight away.
+  const leaveRef = useRef({})
+  const deletingRef = useRef(false)
+  useEffect(() => {
+    leaveRef.current = {
+      save: saveChanges,
+      saveSlug: () => {
+        if (clientPost.slug !== post.slug) validateAndSaveSlug(clientPost.slug)
+      },
+      isWaiting: () => hasUnsavedWords(post, clientPost, unconfirmedRef.current),
+    }
+  }, [saveChanges, validateAndSaveSlug, clientPost, post])
+
+  useEffect(() => {
+    // Another tab or app (phones may never come back to this one)
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden' && !deletingRef.current) leaveRef.current.save()
+    }
+    // Closing or reloading the tab can cut the save short, so the browser asks
+    // first, but only while something really hasn't been saved.
+    const onBeforeUnload = event => {
+      if (deletingRef.current || !leaveRef.current.isWaiting()) return
+      leaveRef.current.save()
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    document.addEventListener('visibilitychange', onHidden)
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => {
+      document.removeEventListener('visibilitychange', onHidden)
+      window.removeEventListener('beforeunload', onBeforeUnload)
+      // Going to another page in Bublr
+      if (deletingRef.current) return
+      leaveRef.current.save()
+      leaveRef.current.saveSlug()
+    }
+  }, [])
 
   useEffect(() => {
     let unsubscribe = tinykeys(window, {
@@ -1794,6 +1843,7 @@ function Editor({ post, onBeforeDelete }) {
               <DsButton
                 variant="destructive"
                 onClick={async () => {
+                  deletingRef.current = true
                   onBeforeDelete?.()
                   await removePostForUser(post.author, post.id)
                   router.push('/dashboard')

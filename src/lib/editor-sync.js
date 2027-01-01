@@ -41,3 +41,23 @@ export function refreshEditor(editor, html) {
   const end = editor.state.doc.content.size
   editor.commands.setTextSelection({ from: Math.min(from, end), to: Math.min(to, end) })
 }
+
+/** What was typed here and isn't in the server's copy yet: { field: html }. */
+export function unsavedFields(server, here) {
+  const changed = {}
+  for (const field of EDITOR_FIELDS) {
+    if (here[field] !== undefined && here[field] !== server[field]) changed[field] = here[field]
+  }
+  return changed
+}
+
+/**
+ * Would closing the page now lose words? Firestore shows a save as done before
+ * the server has it, so a save still on its way (`unconfirmed`) counts too.
+ */
+export function hasUnsavedWords(server, here, unconfirmed = {}) {
+  return (
+    Object.keys(unsavedFields(server, here)).length > 0 ||
+    EDITOR_FIELDS.some(field => unconfirmed[field] !== undefined && unconfirmed[field] === here[field])
+  )
+}

@@ -375,3 +375,10 @@ A post left open in a second tab, or on another device, could undo your newest w
 ## Fixed
 - **An open post now keeps up with itself.** If you wrote in one tab and then came back to the same post in another, the second one still showed the old text, and typing there saved it over the new. Now it shows your latest words by itself.
 - **What you're typing stays put.** Words you haven't saved yet are never replaced by a change from somewhere else.
+
+# Last Words - Update (2nd January'27)
+Bublr saves while you write, a moment after you stop typing. If you left the editor inside that moment, your last few words could be lost.
+
+## Fixed
+- **Leaving the editor saves straight away.** Go back to your posts, or switch to another tab or app, and everything you typed is saved first. A web address you've just changed is saved too when you go back to your posts.
+- **Closing the tab too soon asks first.** If something isn't saved yet, your browser checks that you want to leave. Once it says *Saved*, you can close the tab as usual.
